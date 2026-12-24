@@ -1,0 +1,65 @@
+PixelGitch-error: third-party notices
+=====================================
+
+The code of PixelGitch-error is under the MIT licence (see LICENSE in the repository).
+The parts below are separate works, shipped as separate files, under their own licences.
+The licence texts are next to this file.
+
+
+1. FFmpeg core (assets/ffmpeg-core-*.js, assets/ffmpeg-core-*.wasm)
+-------------------------------------------------------------------
+Package:  @ffmpeg/core 0.13.0, unmodified, from https://www.npmjs.com/package/@ffmpeg/core
+Licence:  GPL-2.0-or-later. The build is made with --enable-gpl and contains x264.
+Texts:    GPL-2.0.txt, GPL-3.0.txt
+
+This program comes with ABSOLUTELY NO WARRANTY. You may copy, change and pass on
+this part under the terms of the GNU GPL, version 2 or any later version.
+
+Corresponding source code, including the build scripts:
+  Build scripts  https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.13.0
+  FFmpeg         https://github.com/FFmpeg/FFmpeg  946fcce07b6dcd0331c8cc609192aeff5e1924f8
+  x264           https://code.videolan.org/videolan/x264  b35605ace3ddf7c1a5d67a2eb553f034aef41d55
+  libvpx         https://github.com/webmproject/libvpx  6df3ec34557879fff673706f4a1d9fbd0f3a6f0e
+  LAME           https://github.com/ffmpegwasm/lame  2badea1974ae36cb8312afe99cff1e6b3b5decee
+  libogg         https://github.com/xiph/ogg  be05b13e98b048f0b5a0f5fa8ce514d56db5f822
+  libtheora      https://github.com/xiph/theora  8e4808736e9c181b971306cc3f05df9e61354004
+  Opus           https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz
+  libvorbis      https://github.com/xiph/vorbis  0657aee69dec8508a0011f47f3b69d7538e9d262
+  zlib           https://github.com/madler/zlib  da607da739fa6047df13e66a2af6b8bec7c2a498
+  libwebp        https://github.com/webmproject/libwebp  4fa21912338357f89e4fd51cf2368325b59e9bd9
+  FreeType       https://github.com/freetype/freetype  0a0221a1347e2f1e07c395263540026e9a0aa7c7
+  FriBidi        https://github.com/fribidi/fribidi  b93119f5fdc7ea47672cc304c1455ffa6dfe7536
+  HarfBuzz       https://github.com/harfbuzz/harfbuzz  863d3f7787c6df18d20e4535c5906bf3eb803bd5
+  libass         https://github.com/libass/libass  4a05d8127f525943ebf45fdc6497c9e665947f0d
+  zimg           https://github.com/sekrit-twc/zimg  f819b14e8f39d1282400b0d9543e8ef73c1b2bbd
+  dav1d          https://code.videolan.org/videolan/dav1d  54706fc6bc0cdecab7e9593974a4039cc038fca7
+
+FFmpeg is a trademark of Fabrice Bellard. This app is not made or endorsed by the
+FFmpeg project. Some formats (H.264, AAC) are covered by patents in some countries.
+
+
+2. @ffmpeg/ffmpeg 0.13.0 - MIT (ffmpeg.wasm-MIT.txt)
+   https://github.com/ffmpegwasm/ffmpeg.wasm
+
+3. @jsquash/avif 2.1.1 - Apache-2.0 (jSquash-Apache-2.0.txt), AVIF writing
+   https://github.com/jamsinclair/jSquash
+   Contains libavif (BSD-2-Clause, libavif-BSD-2-Clause.txt) and libaom (BSD-2-Clause
+   and the Alliance for Open Media Patent License 1.0, libaom-BSD-2-Clause.txt).
+
+4. utif2 4.1.0 - MIT (utif2-MIT.txt), with pako - MIT (pako-MIT.txt), TIFF files
+   https://www.npmjs.com/package/utif2
+
+5. onnxruntime-web 1.31.1 - MIT (onnxruntime-MIT.txt), running AI models
+   https://github.com/microsoft/onnxruntime
+   Notices of its own parts: https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt
+
+6. AI models models/super-resolution-x4.onnx and models/restoration-x4.onnx
+   BSD-3-Clause, Copyright (c) 2021, Xintao Wang (Real-ESRGAN-BSD-3-Clause.txt)
+   Made from realesr-general-x4v3.pth and realesr-general-wdn-x4v3.pth, release v0.2.5.0
+   of https://github.com/xinntao/Real-ESRGAN, converted to ONNX without other changes.
+
+7. React, React DOM 19.3.1 and Scheduler 0.28.0 - MIT (React-MIT.txt), the interface
+   https://github.com/facebook/react
+
+8. Zustand 5.1.0 - MIT (Zustand-MIT.txt), the state of the app
+   https://github.com/pmndrs/zustand
