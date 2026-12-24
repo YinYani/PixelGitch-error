@@ -13,17 +13,15 @@ import { Preview } from './Preview';
 // Loaded when opened: the other tabs do not pay for it.
 const MediaStudio = lazy(() => import('./media/MediaStudio'));
 
-function isMobile() {
-  return typeof window !== 'undefined' && window.innerWidth < 600;
-}
-function isTablet() {
-  return typeof window !== 'undefined' && window.innerWidth >= 600 && window.innerWidth < 1024;
+function screenSize() {
+  return window.innerWidth < 600 ? 'mobile' : window.innerWidth < 1024 ? 'tablet' : 'desktop';
 }
 
 export function App() {
   const lang = useLang((s) => s.lang);
   const mode = useUi((s) => s.mode);
   const backgroundTab = useUi((s) => s.backgroundTab);
+  const [screen, setScreen] = useState(screenSize);
   const [leftOpen, setLeftOpen] = useState(false);
   const [rightOpen, setRightOpen] = useState(false);
   const [overlayVisible, setOverlayVisible] = useState(false);
@@ -48,18 +46,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // The side panels are always open on a wide screen, so the drawer state is dropped there.
   useEffect(() => {
-    const handleResize = () => {
-      if (!isMobile() && !isTablet()) {
-        setLeftOpen(false);
-        setRightOpen(false);
-        setOverlayVisible(false);
-      }
-    };
+    const handleResize = () => setScreen(screenSize());
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Each screen size has its own drawers, so the drawer state is dropped when it changes.
+  useEffect(() => closePanels(), [screen]);
 
   const openLeft = () => {
     setLeftOpen(true);
@@ -75,12 +69,12 @@ export function App() {
     setOverlayVisible(false);
   };
 
-  const showLeftPanel = isMobile() || isTablet();
-  const showRightPanel = isMobile() || isTablet();
+  const showLeftPanel = screen !== 'desktop';
+  const showRightPanel = screen !== 'desktop';
 
   return (
     <div className={`app${mode === 'editor' ? '' : ` is-${mode}`}`}>
-      <TopBar onOpenLeft={openLeft} onOpenRight={openRight} showLeft={showLeftPanel} showRight={showRightPanel} />
+      <TopBar onOpenLeft={openLeft} onOpenRight={openRight} showLeft={screen === 'mobile'} showRight={showRightPanel} />
       {mode === 'backgrounds' ? (
         backgroundTab === 'fractals' ? (
           <FractalStudio />

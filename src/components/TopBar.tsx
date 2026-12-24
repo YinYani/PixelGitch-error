@@ -114,7 +114,7 @@ export function TopBar({ onOpenLeft, onOpenRight, showLeft, showRight }: TopBarP
           </div>
         </>
       )}
-      <div className="topbar-group" role="group" aria-label={t('Language')}>
+      <div className="topbar-group lang-switch" role="group" aria-label={t('Language')}>
         {LANGS.map((l) => (
           <button
             key={l.id}
