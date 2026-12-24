@@ -1,4 +1,3 @@
-import { useEffect, useState, type RefObject } from 'react';
 import { useT } from '../i18n';
 import { useUi } from '../store/ui';
 
@@ -18,29 +17,23 @@ export function drawOverlay(canvas: HTMLCanvasElement): void {
   ctx.drawImage(source.image, r.x, r.y, r.w, r.h);
 }
 
-/** The same picture shown over the preview canvas; the generator itself is not touched. */
-export function OverlayLayer({ canvas }: { canvas: RefObject<HTMLCanvasElement | null> }) {
+/** The same picture shown over a preview of w × h; the generator itself is not touched. */
+export function OverlayLayer({ width, height }: { width: number; height: number }) {
   const { source, overlay, overlaySize } = useUi();
-  const [box, setBox] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const on = overlay && !!source;
-  useEffect(() => {
-    const el = canvas.current;
-    if (!on || !el) return;
-    const measure = () => setBox({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    if (el.parentElement) watch.observe(el.parentElement);
-    return () => watch.disconnect();
-  }, [on, canvas]);
-  if (!on) return null;
-  const r = overlayRect(box.w, box.h, source.width, source.height, overlaySize);
+  if (!overlay || !source) return null;
+  const r = overlayRect(width, height, source.width, source.height, overlaySize);
   return (
     <img
       className="overlay-picture"
       data-testid="overlay-picture"
       src={source.image.src}
       alt=""
-      style={{ left: box.x + r.x, top: box.y + r.y, width: r.w, height: r.h }}
+      style={{
+        left: `${(r.x / width) * 100}%`,
+        top: `${(r.y / height) * 100}%`,
+        width: `${(r.w / width) * 100}%`,
+        height: `${(r.h / height) * 100}%`,
+      }}
     />
   );
 }

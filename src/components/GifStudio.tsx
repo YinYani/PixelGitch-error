@@ -17,6 +17,7 @@ import { ParamControl } from './ParamControl';
 import { Slider } from './Slider';
 import { UploadZone } from './UploadZone';
 import { useLoadFile } from './useLoadFile';
+import { useZoom } from './useZoom';
 
 const RENDER_DEBOUNCE_MS = 200;
 
@@ -124,7 +125,7 @@ function usePreview(base: Img | null, count: number): Preview {
   return base ? state : { frames: [], ready: 0, still: [], error: null, done: state.done };
 }
 
-function Player({ preview, count }: { preview: Preview; count: number }) {
+function Player({ base, preview, count }: { base: Img | null; preview: Preview; count: number }) {
   const t = useT();
   const fps = useGif((s) => s.settings.fps);
   const set = useGif((s) => s.set);
@@ -159,11 +160,14 @@ function Player({ preview, count }: { preview: Preview; count: number }) {
   const hasFrames = preview.frames.length > 0;
   // Tiny pictures are pixel art: they keep hard edges when enlarged.
   const pixelArt = useUi((s) => !!s.source && Math.max(s.source.width, s.source.height) <= 256);
+  const [zoomRef, zoom] = useZoom({ size: hasFrames ? base : null, picture: base });
+  const magnified = !zoom.isFit && zoom.scale * (window.devicePixelRatio || 1) >= 2;
 
   return (
     <div className="gif-stage">
       <div
-        className="gif-view"
+        ref={zoomRef}
+        className={`gif-view ${zoom.className}`}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
@@ -171,12 +175,9 @@ function Player({ preview, count }: { preview: Preview; count: number }) {
         }}
       >
         {hasFrames ? (
-          <canvas
-            ref={canvasRef}
-            className={`gif-canvas${pixelArt ? ' is-pixel-art' : ''}`}
-            data-testid="gif-canvas"
-            aria-label={t('GIF preview')}
-          />
+          <div className={`zoom-frame${pixelArt || magnified ? ' is-magnified' : ''}`} style={zoom.frame}>
+            <canvas ref={canvasRef} className="gif-canvas" data-testid="gif-canvas" aria-label={t('GIF preview')} />
+          </div>
         ) : (
           <div className="empty">
             <p className="empty-title">{t('No image yet')}</p>
@@ -602,7 +603,7 @@ export function GifStudio() {
   return (
     <main className="gif-studio" data-testid="gif-studio">
       <EffectList />
-      <Player preview={preview} count={count} />
+      <Player base={base} preview={preview} count={count} />
       <aside className="panel gif-side">
         <ExportPanel base={base} />
         <LayerStack still={preview.still} />

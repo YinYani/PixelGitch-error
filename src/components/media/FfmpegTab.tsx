@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { downloadBlob } from '../../engine/export';
 import { useT, type TextKey } from '../../i18n';
 import { lastLoad, runFfmpeg, type OutputFile } from '../../media/ffmpeg';
@@ -20,6 +20,7 @@ import { sniff } from '../../media/sniff';
 import { useMedia } from '../../store/media';
 import type { SourceImage } from '../../store/ui';
 import { Slider } from '../Slider';
+import { useZoom } from '../useZoom';
 import { formatBytes, NumberField, ResultActions, useObjectUrl, useWork, WorkStatus } from './shared';
 import { STAGE_LABELS } from './stages';
 
@@ -76,6 +77,27 @@ function innerNames(tool: ToolId, files: { name: string }[]): string[] {
   return files.map((f, i) => (tool === 'sequence' ? `in-${String(i + 1).padStart(5, '0')}.${ext(f.name)}` : `in${i}.${ext(f.name)}`));
 }
 
+function PictureView(props: ComponentProps<'img'>) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [zoomRef, zoom] = useZoom({ size, picture: props.src });
+  const magnified = !zoom.isFit && zoom.scale * (window.devicePixelRatio || 1) >= 2;
+  return (
+    <div
+      ref={zoomRef}
+      className={`media-picture ${zoom.className}`}
+      style={size ? { aspectRatio: `${size.width} / ${size.height}` } : undefined}
+    >
+      <div className={`zoom-frame${magnified ? ' is-magnified' : ''}`} style={zoom.frame}>
+        <img
+          {...props}
+          draggable={false}
+          onLoad={(e) => setSize({ width: e.currentTarget.naturalWidth || 1, height: e.currentTarget.naturalHeight || 1 })}
+        />
+      </div>
+    </div>
+  );
+}
+
 function MediaPlayer({ blob, name, test }: { blob: Blob; name: string; test: string }) {
   const t = useT();
   const url = useObjectUrl(blob);
@@ -84,7 +106,7 @@ function MediaPlayer({ blob, name, test }: { blob: Blob; name: string; test: str
   const kind = MIME[extension(name)]?.split('/')[0] ?? blob.type.split('/')[0];
   if (failed === blob) return <p className="hint">{t('The browser cannot show this format, but the file is fine.')}</p>;
   const shared = { src: url, 'data-testid': test, onError: () => setFailed(blob) };
-  if (kind === 'image') return <img {...shared} alt={name} />;
+  if (kind === 'image') return <PictureView {...shared} alt={name} />;
   if (kind === 'audio') return <audio {...shared} controls />;
   return <video {...shared} controls playsInline />;
 }

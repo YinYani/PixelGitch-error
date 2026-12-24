@@ -30,6 +30,15 @@ export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
 export type AppMode = 'editor' | 'backgrounds' | 'gif' | 'media';
 
+/** How a picture is looked at: null zoom = fitted, x and y = shift from the middle in CSS pixels. */
+export interface ZoomView {
+  zoom: number | null;
+  x: number;
+  y: number;
+}
+
+export const FIT: ZoomView = { zoom: null, x: 0, y: 0 };
+
 interface UiState {
   /** Editor with an image source vs. the standalone background generator. */
   mode: AppMode;
@@ -38,8 +47,8 @@ interface UiState {
   source: SourceImage | null;
   loadError: TextKey | null;
   category: CategoryId;
-  /** null = fit to the view, otherwise display scale of the preview canvas. */
-  zoom: number | null;
+  /** View of the editor preview; the zoom is the display scale of the preview canvas. */
+  view: ZoomView;
   compare: boolean;
   split: number;
   holdOriginal: boolean;
@@ -61,7 +70,7 @@ export const useUi = create<UiState>((set) => ({
   source: null,
   loadError: null,
   category: 'pixel',
-  zoom: null,
+  view: FIT,
   compare: false,
   split: 50,
   holdOriginal: false,

@@ -1,5 +1,5 @@
 import { loadImageFile } from '../engine/source';
-import { useUi, type AppMode, type SourceImage } from '../store/ui';
+import { FIT, useUi, type AppMode, type SourceImage } from '../store/ui';
 import { sniff } from './sniff';
 import { runTask } from './queue';
 
@@ -94,6 +94,6 @@ export function pixelsToPng(img: {
 /** Makes `source` the picture of every tab and, if asked, opens one of them. */
 export function sendTo(source: SourceImage, mode?: AppMode): void {
   const set = useUi.getState().set;
-  set({ source, loadError: null, zoom: null, ...(mode ? { mode } : {}) });
+  set({ source, loadError: null, view: FIT, ...(mode ? { mode } : {}) });
   if (mode === 'backgrounds') set({ overlay: true });
 }

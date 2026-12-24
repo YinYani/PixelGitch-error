@@ -5,8 +5,10 @@ import { PREVIEW_MAX_SIDE, readPixels } from '../engine/source';
 import type { Img } from '../effects/types';
 import { useT } from '../i18n';
 import { useEditor } from '../store/editor';
-import { useUi } from '../store/ui';
+import type { Settings } from '../store/settings';
+import { useUi, type SourceImage } from '../store/ui';
 import { useLoadFile } from './useLoadFile';
+import { useZoom } from './useZoom';
 
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 16;
@@ -16,7 +18,7 @@ const SHARP_DELAY_MS = 300;
 export function Preview() {
   const t = useT();
   const source = useUi((s) => s.source);
-  const zoom = useUi((s) => s.zoom);
+  const view = useUi((s) => s.view);
   const compare = useUi((s) => s.compare);
   const split = useUi((s) => s.split);
   const holdOriginal = useUi((s) => s.holdOriginal);
@@ -24,26 +26,16 @@ export function Preview() {
   const settings = useEditor((s) => s.settings);
   const loadFile = useLoadFile();
 
-  const viewportRef = useRef<HTMLDivElement>(null);
   const beforeRef = useRef<HTMLCanvasElement>(null);
   const afterRef = useRef<HTMLCanvasElement>(null);
   const queueRef = useRef<ReturnType<typeof createPipelineQueue> | null>(null);
   const sharpRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<SharpRenderer | null>(null);
   const pixelsRef = useRef<{ image: HTMLImageElement; side: number; img: Img } | null>(null);
-  const [sharpKey, setSharpKey] = useState<object | null>(null);
-  const [view, setView] = useState({ w: 0, h: 0 });
+  const [sharpKey, setSharpKey] = useState<{ source: SourceImage | null; settings: Settings; side: number | null } | null>(null);
 
   // Downscaled working copy of the original; recomputed only when a new image is loaded.
   const preview = useMemo(() => (source ? readPixels(source.image, PREVIEW_MAX_SIDE, source.colorSpace) : null), [source]);
-
-  useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setView({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     const c = beforeRef.current;
@@ -86,11 +78,16 @@ export function Preview() {
     };
   }, [preview, settings]);
 
-  const pad = 48;
-  const fit = preview ? Math.min((view.w - pad) / preview.width, (view.h - pad) / preview.height, 4) : 1;
-  const scale = Math.max(ZOOM_MIN, zoom ?? fit);
+  const [zoomRef, zoom] = useZoom({
+    size: preview,
+    picture: source,
+    maxFit: 4,
+    min: () => ZOOM_MIN,
+    max: () => ZOOM_MAX,
+    state: [view, (next) => setUi({ view: next })],
+  });
+  const { scale } = zoom;
   const percent = source && preview ? Math.round(((scale * preview.width) / source.width) * 100) : 100;
-  const zoomBy = (k: number) => setUi({ zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale * k)) });
 
   // Second pass at the size the screen really shows, once things settle.
   const dpr = window.devicePixelRatio || 1;
@@ -127,6 +124,8 @@ export function Preview() {
   }, [wanted]);
   useEffect(() => () => rendererRef.current?.close(), []);
   const sharp = side !== null && sharpKey === wanted;
+  // While zooming, the last sharp picture stays until the next one is ready.
+  const sharpShown = side !== null && sharpKey?.source === source && sharpKey.settings === settings;
   // Twice the real pixels or more: hard squares, as before. Below that, smooth.
   const magnified = !!source && !!preview && (scale * preview.width * dpr) / source.width >= 2;
 
@@ -137,16 +136,16 @@ export function Preview() {
     <main className="center">
       <div className="toolbar">
         <div className="toolbar-group">
-          <button className="btn btn-small" onClick={() => zoomBy(1 / 1.25)} disabled={!source} aria-label={t('Zoom out')}>
+          <button className="btn btn-small" onClick={() => zoom.zoomTo(scale / 1.25)} disabled={!source} aria-label={t('Zoom out')}>
             −
           </button>
           <span className="zoom-value" data-testid="zoom-value">
             {percent}%
           </span>
-          <button className="btn btn-small" onClick={() => zoomBy(1.25)} disabled={!source} aria-label={t('Zoom in')}>
+          <button className="btn btn-small" onClick={() => zoom.zoomTo(scale * 1.25)} disabled={!source} aria-label={t('Zoom in')}>
             +
           </button>
-          <button className={`btn btn-small${zoom === null ? ' is-active' : ''}`} onClick={() => setUi({ zoom: null })} disabled={!source}>
+          <button className={`btn btn-small${zoom.isFit ? ' is-active' : ''}`} onClick={zoom.reset} disabled={!source}>
             {t('Fit')}
           </button>
         </div>
@@ -179,8 +178,8 @@ export function Preview() {
         </div>
       </div>
       <div
-        ref={viewportRef}
-        className="viewport"
+        ref={zoomRef}
+        className={`viewport ${zoom.className}`}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
@@ -189,8 +188,8 @@ export function Preview() {
       >
         {preview ? (
           <div
-            className={`stage${magnified ? ' is-magnified' : ''}`}
-            style={{ width: preview.width * scale, height: preview.height * scale }}
+            className={`stage zoom-frame${magnified ? ' is-magnified' : ''}`}
+            style={zoom.frame}
           >
             <canvas ref={beforeRef} className="layer" data-testid="before-canvas" />
             <img src={source!.image.src} alt="" className="layer" data-testid="before-image" draggable={false} />
@@ -199,7 +198,7 @@ export function Preview() {
               ref={afterRef}
               className="layer"
               data-testid="after-canvas"
-              style={{ clipPath: clip, visibility: showOriginal || (sharp && source!.alpha) ? 'hidden' : 'visible' }}
+              style={{ clipPath: clip, visibility: showOriginal || (sharpShown && source!.alpha) ? 'hidden' : 'visible' }}
             />
             <canvas
               key={`sharp-${preview.colorSpace}`}
@@ -207,7 +206,7 @@ export function Preview() {
               className="layer"
               data-testid="sharp-canvas"
               data-ready={sharp}
-              style={{ clipPath: clip, visibility: sharp && !showOriginal ? 'visible' : 'hidden' }}
+              style={{ clipPath: clip, visibility: sharpShown && !showOriginal ? 'visible' : 'hidden' }}
             />
             {compare && !showOriginal && (
               <>

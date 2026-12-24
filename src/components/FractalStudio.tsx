@@ -11,9 +11,12 @@ import { FRACTAL_SEED_MAX, useFractal } from '../store/fractal';
 import { useUi, type AppMode, type ExportFormat } from '../store/ui';
 import { BackgroundTabs } from './BackgroundTabs';
 import { drawOverlay, OverlayControl, OverlayLayer } from './PictureOverlay';
+import { useZoom } from './useZoom';
 
 const PREVIEW_MAX_SIDE = 1000;
 const TYPING_PAUSE_MS = 250;
+/** The full-size pass of a zoomed preview waits until things settle. */
+const SHARP_DELAY_MS = 300;
 
 function drawPicture(canvas: HTMLCanvasElement, p: FractalPicture): void {
   canvas.width = p.width;
@@ -109,6 +112,42 @@ export function FractalStudio() {
       setTask({ kind: 'idle' });
     };
   }, [key, seed, fractal, width, height, attempt]);
+
+  const shrink = Math.min(1, PREVIEW_MAX_SIDE / Math.max(width, height));
+  const [zoomRef, zoom] = useZoom({
+    size: { width: Math.max(1, Math.round(width * shrink)), height: Math.max(1, Math.round(height * shrink)) },
+    picture: key,
+    maxFit: 1,
+  });
+  const dpr = window.devicePixelRatio || 1;
+  // Zoomed in past the preview's own pixels: draw the picture at its real size.
+  const sharp = fresh && !busy && !zoom.isFit && shrink < 1 && zoom.scale * dpr > 1.02;
+  useEffect(() => {
+    if (!sharp) return;
+    let job: FractalJob | null = null;
+    const show = (picture: FractalPicture) => canvasRef.current && drawPicture(canvasRef.current, picture);
+    const timer = setTimeout(() => {
+      if (full?.key === key) {
+        show(full.picture);
+        return;
+      }
+      job = startFractal({ seed, fractal, width, height, aspect: width / height });
+      job.done.then(
+        (picture) => {
+          if (!picture) return;
+          full = { key, picture };
+          show(picture);
+        },
+        () => {
+          // The preview stays.
+        },
+      );
+    }, SHARP_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      job?.cancel();
+    };
+  }, [sharp, key, seed, fractal, width, height]);
 
   const cancel = () => {
     jobRef.current?.cancel();
@@ -353,14 +392,16 @@ export function FractalStudio() {
           </section>
         )}
       </aside>
-      <div className="bg-stage fractal-stage">
-        <canvas
-          ref={canvasRef}
-          className={`bg-canvas${fresh ? '' : ' is-stale'}`}
-          data-testid="fractal-canvas"
-          aria-label={t('Your background')}
-        />
-        <OverlayLayer canvas={canvasRef} />
+      <div ref={zoomRef} className={`bg-stage fractal-stage ${zoom.className}`}>
+        <div className={`zoom-frame${zoom.scale * shrink * dpr >= 2 ? ' is-magnified' : ''}`} style={zoom.frame}>
+          <canvas
+            ref={canvasRef}
+            className={`bg-canvas${fresh ? '' : ' is-stale'}`}
+            data-testid="fractal-canvas"
+            aria-label={t('Your background')}
+          />
+          <OverlayLayer width={width} height={height} />
+        </div>
       </div>
     </main>
   );

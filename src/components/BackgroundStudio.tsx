@@ -9,9 +9,12 @@ import type { ExportFormat } from '../store/ui';
 import { BackgroundTabs } from './BackgroundTabs';
 import { drawOverlay, OverlayControl, OverlayLayer } from './PictureOverlay';
 import { Slider } from './Slider';
+import { useZoom } from './useZoom';
 
 const PREVIEW_MAX_SIDE = 1000;
 const HISTORY_DEBOUNCE_MS = 450;
+/** The full-size pass of a zoomed preview waits until things settle. */
+const SHARP_DELAY_MS = 300;
 const THUMB_W = 80;
 const THUMB_H = 48;
 
@@ -108,6 +111,26 @@ export function BackgroundStudio() {
       cancelled = true;
     };
   }, [preview.w, preview.h, params]);
+
+  const [zoomRef, zoom] = useZoom({ size: { width: preview.w, height: preview.h }, picture: `${width}x${height}`, maxFit: 1 });
+  const dpr = window.devicePixelRatio || 1;
+  // Zoomed in past the preview's own pixels: draw the background at its real size.
+  const sharp = !rendering && !zoom.isFit && preview.w < width && zoom.scale * dpr > 1.02;
+  useEffect(() => {
+    if (!sharp) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void queueRef.current?.submit({ width, height, params }).then((out) => {
+        if (!out) return;
+        if (cancelled || !canvasRef.current) out.bitmap?.close?.();
+        else drawRenderOutput(canvasRef.current, out);
+      });
+    }, SHARP_DELAY_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [sharp, width, height, params]);
 
   // Debounced history capture: slider drags collapse into one entry; presets
   // and randomize are also recorded immediately in the store (deduplicated).
@@ -396,9 +419,11 @@ export function BackgroundStudio() {
         </section>
       </aside>
 
-      <div className="bg-stage">
-        <canvas ref={canvasRef} className="bg-canvas" data-testid="background-canvas" aria-label={t('Background generator')} />
-        <OverlayLayer canvas={canvasRef} />
+      <div ref={zoomRef} className={`bg-stage ${zoom.className}`}>
+        <div className={`zoom-frame${(zoom.scale * dpr * preview.w) / width >= 2 ? ' is-magnified' : ''}`} style={zoom.frame}>
+          <canvas ref={canvasRef} className="bg-canvas" data-testid="background-canvas" aria-label={t('Background generator')} />
+          <OverlayLayer width={width} height={height} />
+        </div>
       </div>
     </main>
   );

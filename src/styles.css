@@ -591,15 +591,33 @@ input[type='range']:disabled {
 
 .viewport {
   flex: 1;
-  overflow: auto;
   display: flex;
   min-height: 0;
+  padding: 24px;
   background: radial-gradient(circle at 50% 40%, rgba(93, 69, 150, 0.12), transparent 60%), var(--bg);
 }
-.stage {
+/* Zoomable picture: the view cuts off, the frame is placed by useZoom. */
+.zoom-view {
   position: relative;
-  margin: auto;
-  flex: none;
+  overflow: hidden;
+  overflow: clip;
+}
+.zoom-view.is-zoomed {
+  cursor: grab;
+  touch-action: pinch-zoom;
+  user-select: none;
+}
+.zoom-view.is-zoomed:active {
+  cursor: grabbing;
+}
+.zoom-frame {
+  position: absolute;
+}
+/* Hard pixels only where real pixels are being enlarged, never for a shrunk copy. */
+.zoom-frame.is-magnified > :not(.overlay-picture) {
+  image-rendering: pixelated;
+}
+.stage {
   box-shadow:
     0 0 0 1px var(--line),
     0 20px 60px rgba(0, 0, 0, 0.6);
@@ -609,10 +627,6 @@ input[type='range']:disabled {
   inset: 0;
   width: 100%;
   height: 100%;
-}
-/* Hard pixels only where real pixels are being enlarged, never for a shrunk copy. */
-.stage.is-magnified .layer {
-  image-rendering: pixelated;
 }
 .stage img.layer {
   pointer-events: none;
@@ -1029,19 +1043,15 @@ input[type='range']:disabled {
   overflow: hidden;
   background: radial-gradient(circle at 50% 40%, rgba(93, 69, 150, 0.14), transparent 60%), var(--bg);
 }
-.bg-stage {
-  position: relative;
-}
 .overlay-picture {
   position: absolute;
   pointer-events: none;
 }
 .bg-canvas {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   box-shadow:
     0 0 0 1px var(--line),
     0 20px 60px rgba(0, 0, 0, 0.6);
@@ -1253,12 +1263,7 @@ input[type='range']:disabled {
 .gif-canvas {
   width: 100%;
   height: 100%;
-  min-width: 0;
-  min-height: 0;
-  object-fit: contain;
-}
-.gif-canvas.is-pixel-art {
-  image-rendering: pixelated;
+  display: block;
 }
 .gif-controls {
   display: flex;
@@ -1585,18 +1590,7 @@ input[type='range']:disabled {
 .media-view {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  display: flex;
   padding: 12px;
-}
-.media-frame {
-  position: relative;
-  margin: auto;
-  flex: none;
-}
-.media-frame.is-fit {
-  width: 100%;
-  height: 100%;
 }
 .media-frame img {
   position: absolute;
@@ -1604,9 +1598,6 @@ input[type='range']:disabled {
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-.media-frame.is-magnified img {
-  image-rendering: pixelated;
 }
 .media-frame img.is-old {
   opacity: 0.75;
@@ -1620,6 +1611,20 @@ input[type='range']:disabled {
   opacity: 0;
   cursor: ew-resize;
   touch-action: pan-y;
+}
+/* Zoomed in, a drag moves the picture; the border is dragged by itself. */
+.is-zoomed .media-split {
+  pointer-events: none;
+}
+.is-zoomed .media-frame .divider {
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.is-zoomed .media-frame .divider::after {
+  content: '';
+  position: absolute;
+  inset: 0 -11px;
 }
 .media-split:focus-visible {
   opacity: 0.35;
@@ -1656,8 +1661,16 @@ input[type='range']:disabled {
   color: var(--lavender);
   font-size: 12px;
 }
-.media-players video,
-.media-players img {
+.media-picture {
+  width: 100%;
+  max-height: 70vh;
+}
+.media-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.media-players video {
   max-width: 100%;
   max-height: 70vh;
   object-fit: contain;
