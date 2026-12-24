@@ -470,6 +470,7 @@ input[type='range']:disabled {
   border-color: #5d4596;
 }
 .effect-toggle {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
