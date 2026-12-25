@@ -56,8 +56,8 @@
 .mode-switch {
   margin-right: auto;
 }
-.mode-switch .btn {
-  padding: 3px 14px;
+.topbar .tabs-bar .btn {
+  padding-inline: 14px;
 }
 .create {
   gap: var(--s2);
@@ -364,10 +364,8 @@
     order: 2;
     width: 100%;
   }
-  .mode-switch .btn {
-    padding: 3px 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .topbar .mode-switch .btn {
+    padding-inline: 2px;
   }
   .create,
   .history,
@@ -375,8 +373,7 @@
     order: 3;
   }
   .create {
-    flex: 1;
-    min-width: 0;
+    flex: 1 0 100%;
   }
   .create .tip:first-child {
     flex: 1;
@@ -401,15 +398,18 @@
     width: 88px;
   }
   .export {
-    width: 100%;
+    flex: 1 0 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
   }
-  .export > select,
-  .export > .btn {
+  .export > select {
     flex: 1;
+  }
+  .export > .btn {
+    flex: 1 0 auto;
   }
   .export > .quality {
     flex: 2;
-    min-width: 0;
   }
   .export .quality input {
     width: 100%;
