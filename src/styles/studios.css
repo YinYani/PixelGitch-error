@@ -1,0 +1,685 @@
+/* Backgrounds, GIF Effects and Media Studio. */
+.background-studio,
+.gif-studio,
+.media-studio {
+  grid-area: center;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.background-studio {
+  grid-template-columns: 316px minmax(0, 1fr);
+}
+.gif-studio {
+  grid-template-columns: 276px minmax(0, 1fr) 330px;
+}
+.media-studio {
+  grid-template-columns: 350px minmax(0, 1fr);
+}
+.bg-panel,
+.gif-list,
+.media-panel {
+  border-right: 1px solid var(--border);
+}
+.gif-side {
+  border-left: 1px solid var(--border);
+}
+.bg-tabs {
+  margin: var(--s4) var(--s4) 0;
+}
+.background-studio select,
+.gif-settings select,
+.media-studio select {
+  width: 100%;
+}
+
+/* Main actions of the panels */
+.bg-randomize,
+.bg-export,
+.fractal-generate,
+.fractal-export,
+.media-run,
+.media-ai-run,
+.media-movie-run,
+.media-download,
+.media-use {
+  width: 100%;
+  min-height: 42px;
+  margin-top: var(--s2);
+  font-size: var(--text-lg);
+}
+.fractal-generate {
+  min-height: 52px;
+  margin-top: 0;
+}
+.media-use {
+  margin-bottom: 14px;
+}
+.media-reset,
+.media-current {
+  margin-top: var(--s2);
+}
+
+/* Backgrounds */
+.bg-stage {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--s5);
+}
+.bg-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.overlay-picture {
+  position: absolute;
+  pointer-events: none;
+}
+.bg-panel .seed {
+  justify-content: space-between;
+  margin: var(--s2) 0;
+}
+.bg-seed-input {
+  width: 116px;
+}
+.bg-export-row {
+  display: flex;
+  flex-direction: column;
+}
+.bg-status {
+  min-height: 16px;
+  margin: var(--s1) 0;
+  color: var(--text-soft);
+  font-size: var(--text-xs);
+}
+.bg-status.is-busy {
+  color: var(--c-soft-pink);
+  animation: glow-pulse var(--t-pulse) ease-in-out infinite;
+}
+.fractal-next {
+  display: flex;
+  gap: 6px;
+  margin: var(--s2) 0 var(--s3);
+}
+.fractal-next .btn {
+  flex: 1;
+}
+.fractal-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.fractal-progress progress {
+  flex: 1;
+  min-width: 0;
+}
+.fractal-recipe ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fractal-recipe li {
+  padding: 2px var(--s2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-full);
+  color: var(--c-lavender);
+  font-size: var(--text-xs);
+}
+.fractal-history {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+}
+.fractal-history-item {
+  aspect-ratio: 16 / 9;
+}
+.fractal-history-item img {
+  object-fit: cover;
+}
+.bg-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 270px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.bg-history-item {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s1);
+}
+.bg-history-restore {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  --glass-fill: var(--surface-sunken);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--t-hover) var(--ease),
+    --lit var(--t-hover) var(--ease);
+}
+.bg-history-restore:hover {
+  border-color: var(--border-hover);
+  --glass-fill: var(--surface-hover);
+}
+.bg-history-thumb {
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  background: var(--c-black);
+}
+.bg-history-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+.bg-history-title,
+.bg-history-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bg-history-title {
+  font-weight: 600;
+}
+.bg-history-sub {
+  color: var(--text-soft);
+}
+.bg-history-delete {
+  flex: none;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.bg-history-delete:hover {
+  background: var(--surface-hover);
+  color: var(--c-soft-pink);
+}
+
+/* GIF Effects */
+.gif-list-actions,
+.gif-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--s2);
+}
+.gif-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 var(--s3);
+  padding: 0;
+  border: 0;
+}
+.gif-group legend {
+  margin-bottom: var(--s1);
+  padding: 0;
+  color: var(--c-lavender);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.gif-pick {
+  min-height: 26px;
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  transition: background-color var(--t-hover) var(--ease);
+}
+.gif-pick:hover {
+  background: var(--surface-hover);
+}
+.gif-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.gif-view {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding: var(--s4);
+}
+.gif-view,
+.media-stage {
+  background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 20px 20px;
+}
+.gif-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gif-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s2) var(--s3);
+  border-top: 1px solid var(--border);
+  --glass-fill: var(--glass-bar);
+}
+.gif-time {
+  flex: 1;
+  min-width: 140px;
+}
+.gif-timeline {
+  display: block;
+}
+.gif-trim {
+  position: relative;
+  height: 18px;
+  margin-bottom: var(--s1);
+  border-radius: var(--s1);
+  background: var(--surface-hover);
+}
+.gif-trim-kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--s1);
+  background: color-mix(in srgb, var(--c-violet) 45%, transparent);
+}
+/* Two sliders share one track: only their handles catch the pointer. */
+.gif-trim input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.gif-trim input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+.gif-trim input::-moz-range-track {
+  background: transparent;
+}
+.gif-trim input::-webkit-slider-thumb {
+  width: 10px;
+  height: 18px;
+  margin: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--c-soft-pink);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.gif-trim input::-moz-range-thumb {
+  width: 10px;
+  height: 18px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--c-soft-pink);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.gif-trim input:disabled::-webkit-slider-thumb {
+  background: var(--state-off);
+}
+.gif-trim input:disabled::-moz-range-thumb {
+  background: var(--state-off);
+}
+.gif-counter {
+  min-width: 68px;
+  color: var(--text-soft);
+  font: var(--text-xs) / 1.4 var(--font-mono);
+  text-align: center;
+}
+.gif-fps {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--text-soft);
+  font-size: var(--text-sm);
+}
+.gif-fps input {
+  width: 52px;
+}
+.gif-status {
+  margin: 0;
+  padding: 0 var(--s3) 6px;
+  background: var(--glass-bar);
+}
+.gif-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 230px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.gif-layer {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 5px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  --glass-fill: var(--surface-sunken);
+  transition:
+    border-color var(--t-hover) var(--ease),
+    --lit var(--t-hover) var(--ease);
+}
+.gif-layer:hover {
+  border-color: var(--border-control);
+}
+.gif-layer.is-selected {
+  border-color: var(--state-active);
+  --glass-fill: var(--glass-card-on);
+}
+.gif-layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gif-layer .btn-small {
+  padding: 1px 7px;
+}
+.gif-still {
+  display: block;
+  color: var(--c-warning);
+  font-size: var(--text-xs);
+  white-space: normal;
+}
+.gif-render {
+  flex: 1;
+  min-height: 46px;
+  font-size: var(--text-lg);
+}
+.gif-progress {
+  width: 100%;
+}
+
+/* Media Studio */
+.media-controls * + h2 {
+  margin-top: var(--s4);
+}
+.media-controls h2 + .tabs-chips {
+  margin-top: 0;
+}
+.media-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--s2);
+}
+.media-pair input {
+  width: 100%;
+}
+.media-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.media-lock {
+  display: contents;
+}
+.media-step {
+  padding: var(--s1) 0;
+}
+.media-step .slider {
+  margin: 2px 0 var(--s2) 40px;
+}
+.media-model {
+  align-items: flex-start;
+  margin: var(--s2) 0;
+}
+.media-model small {
+  display: block;
+  margin: 2px 0 0;
+}
+.media-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.media-table th,
+.media-table td {
+  padding: 5px var(--s1);
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+}
+.media-table th {
+  color: var(--text-soft);
+}
+.media-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  max-height: 180px;
+  margin: var(--s2) 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.media-files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.media-files span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.media-files small {
+  color: var(--text-soft);
+}
+.media-command,
+.media-log {
+  display: block;
+  margin: var(--s2) 0;
+  padding: 6px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text-soft);
+  font: var(--text-xs) / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.media-log {
+  max-height: 180px;
+  overflow-y: auto;
+}
+.media-studio code {
+  overflow-wrap: anywhere;
+}
+.media-licences {
+  padding: var(--s3) var(--s4);
+}
+.media-licences a {
+  color: var(--c-lavender);
+}
+.media-stage {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.media-compare {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.media-view {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s3);
+}
+.media-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.media-frame img.is-old {
+  opacity: 0.75;
+}
+.media-frame .media-split {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+/* The slider itself is unseen, so its focus is shown on the border. */
+.media-frame:has(.media-split:focus-visible) .divider::after {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+}
+/* Zoomed in, a drag moves the picture; the border is dragged by itself. */
+.is-zoomed .media-split {
+  pointer-events: none;
+}
+.media-zoom {
+  justify-content: center;
+  margin: 0;
+  padding: var(--s2);
+  border-top: 1px solid var(--border);
+  --glass-fill: var(--glass-bar);
+}
+.media-players {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-content: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--s3);
+  overflow: auto;
+}
+.media-players figure {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.media-players figcaption {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.media-picture {
+  width: 100%;
+  max-height: 70vh;
+}
+.media-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.media-players video {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+.media-players audio {
+  width: 100%;
+}
+.media-thumbs {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--s2);
+  align-content: start;
+}
+.media-thumb-box {
+  display: grid;
+}
+.media-thumb-box .past-save {
+  width: 28px;
+  height: 28px;
+}
+.media-thumb {
+  aspect-ratio: 16 / 10;
+}
+
+/* Tablet and phone: the picture on top, the settings under it. */
+@media (max-width: 1023px) {
+  .background-studio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .bg-panel {
+    order: 2;
+    max-height: 46vh;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+  .bg-stage {
+    padding: var(--s3);
+  }
+  .app.is-gif,
+  .app.is-media {
+    grid-template-rows: max-content max-content;
+    overflow-y: auto;
+  }
+  .gif-studio,
+  .media-studio {
+    display: flex;
+    flex-direction: column;
+  }
+  .gif-studio .panel,
+  .media-studio .panel {
+    flex: none;
+    overflow: visible;
+    border: 0;
+  }
+  .gif-stage,
+  .media-stage {
+    order: -1;
+    flex: none;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--bg);
+  }
+  .gif-stage {
+    height: 45vh;
+  }
+  .media-stage {
+    height: 42vh;
+  }
+  /* The header scrolls away here and must not lie over the picture. */
+  .is-gif .topbar,
+  .is-media .topbar {
+    z-index: 1;
+  }
+}

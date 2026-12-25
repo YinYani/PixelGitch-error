@@ -9,6 +9,10 @@ import type { Settings } from '../store/settings';
 import { useUi, type SourceImage } from '../store/ui';
 import { useLoadFile } from './useLoadFile';
 import { useZoom } from './useZoom';
+import { Button } from './Button';
+import { Range } from './Range';
+import { SplitDivider } from './SplitDivider';
+import { Toggle } from './Toggle';
 
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 16;
@@ -131,45 +135,47 @@ export function Preview() {
     <main className="center">
       <div className="toolbar">
         <div className="toolbar-group">
-          <button className="btn btn-small" onClick={() => zoom.zoomTo(scale / 1.25)} disabled={!source} aria-label={t('Zoom out')}>
+          <Button small onClick={() => zoom.zoomTo(scale / 1.25)} disabled={!source} aria-label={t('Zoom out')}>
             −
-          </button>
+          </Button>
           <span className="zoom-value" data-testid="zoom-value">
             {percent}%
           </span>
-          <button className="btn btn-small" onClick={() => zoom.zoomTo(scale * 1.25)} disabled={!source} aria-label={t('Zoom in')}>
+          <Button small onClick={() => zoom.zoomTo(scale * 1.25)} disabled={!source} aria-label={t('Zoom in')}>
             +
-          </button>
-          <button className={`btn btn-small${zoom.isFit ? ' is-active' : ''}`} onClick={zoom.reset} disabled={!source}>
+          </Button>
+          <Button small active={zoom.isFit} onClick={zoom.reset} disabled={!source}>
             {t('Fit')}
-          </button>
+          </Button>
         </div>
         <div className="toolbar-group">
-          <label className="check">
-            <input type="checkbox" checked={compare} disabled={!source} onChange={(e) => setUi({ compare: e.target.checked })} />
+          <Toggle checked={compare} disabled={!source} onChange={(e) => setUi({ compare: e.target.checked })}>
             {t('Before / After')}
-          </label>
+          </Toggle>
           {compare && (
-            <input
-              type="range"
+            <Range
               className="split"
               min={0}
               max={100}
               value={split}
               aria-label={t('Split position')}
-              onChange={(e) => setUi({ split: Number(e.target.value) })}
+              onChange={(v) => setUi({ split: v })}
             />
           )}
-          <button
-            className={`btn btn-small${holdOriginal ? ' is-active' : ''}`}
+          <Button
+            small
+            active={holdOriginal}
             disabled={!source}
             onPointerDown={() => setUi({ holdOriginal: true })}
             onPointerUp={() => setUi({ holdOriginal: false })}
             onPointerLeave={() => setUi({ holdOriginal: false })}
+            onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && setUi({ holdOriginal: true })}
+            onKeyUp={() => setUi({ holdOriginal: false })}
+            onBlur={() => holdOriginal && setUi({ holdOriginal: false })}
             title={t('Hold to see the original')}
           >
             {t('Hold: original')}
-          </button>
+          </Button>
         </div>
       </div>
       <div
@@ -202,7 +208,7 @@ export function Preview() {
             />
             {compare && !showOriginal && (
               <>
-                <div className="divider" style={{ left: `${split}%` }} />
+                <SplitDivider split={split} onSplit={(v) => setUi({ split: v })} />
                 <span className="tag tag-left">{t('Before')}</span>
                 <span className="tag tag-right">{t('After')}</span>
               </>

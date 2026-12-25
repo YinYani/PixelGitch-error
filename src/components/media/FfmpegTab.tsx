@@ -23,6 +23,10 @@ import { NumberField, ResultActions, useWork, WorkStatus } from './shared';
 import { STAGE_LABELS } from './stages';
 import { ToolFiles } from './ToolFiles';
 import { ToolResults } from './ToolResults';
+import { Button } from '../Button';
+import { Tabs } from '../Tabs';
+import { Section } from '../Panel';
+import { Toggle } from '../Toggle';
 
 const TOOLS: { id: ToolId; label: TextKey; about: TextKey; accept: string; many?: boolean }[] = [
   {
@@ -135,41 +139,27 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
 
   return (
     <>
-      <section className="panel-section media-controls">
-        <h2>{t('What to do')}</h2>
-        <div className="media-formats" role="group" aria-label={t('What to do')}>
-          {TOOLS.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              data-tool={x.id}
-              className={`btn btn-small${s.tool === x.id ? ' is-active' : ''}`}
-              aria-pressed={s.tool === x.id}
-              disabled={!!state.work}
-              onClick={() => chooseTool(x.id)}
-            >
-              {t(x.label)}
-            </button>
-          ))}
-        </div>
+      <Section title={t('What to do')} className="media-controls">
+        <Tabs
+          look="chips"
+          label={t('What to do')}
+          data="tool"
+          value={s.tool}
+          items={TOOLS.map((x) => ({ id: x.id, label: t(x.label), disabled: !!state.work }))}
+          onChange={chooseTool}
+        />
         <p className="hint">{t(tool.about)}</p>
         <ToolFiles source={source} accept={tool.accept} many={tool.many} />
         {mixed && <p className="error">{t('All pictures must have the same format.')}</p>}
         <h2>{t('New format')}</h2>
-        <div className="media-formats" role="group" aria-label={t('New format')}>
-          {formats.map((f) => (
-            <button
-              key={f}
-              type="button"
-              data-format={f}
-              className={`btn btn-small${format === f ? ' is-active' : ''}`}
-              aria-pressed={format === f}
-              onClick={() => pickFormat(f)}
-            >
-              {f === 'aac' ? 'AAC (M4A)' : f.toUpperCase()}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          look="chips"
+          label={t('New format')}
+          data="format"
+          value={format}
+          items={formats.map((f) => ({ id: f as string, label: f === 'aac' ? 'AAC (M4A)' : f.toUpperCase() }))}
+          onChange={pickFormat}
+        />
         {usesQuality && <Slider label={t('Quality')} value={s.quality} min={1} max={100} onChange={(quality) => put({ quality })} />}
         {usesTrim && (
           <div className="media-pair">
@@ -238,14 +228,13 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
           />
         )}
         {(s.tool === 'video' || s.tool === 'join') && s.video !== 'gif' && (
-          <label className="check">
-            <input type="checkbox" checked={s.mute} onChange={(e) => put({ mute: e.target.checked })} />
+          <Toggle checked={s.mute} onChange={(e) => put({ mute: e.target.checked })}>
             {t('Without sound')}
-          </label>
+          </Toggle>
         )}
-        <button type="button" className="btn btn-accent media-run" disabled={!enough || mixed || wrongEnd || !!state.work} onClick={start}>
+        <Button look="accent" className="media-run" disabled={!enough || mixed || wrongEnd || !!state.work} onClick={start}>
           {t('Start')}
-        </button>
+        </Button>
         <WorkStatus state={state} />
         {usesFilters && <FilterSettings />}
         <details className="advanced media-expert">
@@ -261,10 +250,9 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
             </label>
           )}
           {usesEffort && (
-            <label className="check">
-              <input type="checkbox" checked={s.careful} onChange={(e) => put({ careful: e.target.checked })} />
+            <Toggle checked={s.careful} onChange={(e) => put({ careful: e.target.checked })}>
               {t('Slower, but a smaller file')}
-            </label>
+            </Toggle>
           )}
           <label className="bg-field">
             <span>{t('Extra FFmpeg options')}</span>
@@ -283,9 +271,9 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
               ffmpeg {planTool(s, names).args.join(' ')}
             </code>
           )}
-          <button type="button" className="btn btn-small" onClick={() => set({ tools: { ...defaultTools(), tool: s.tool } })}>
+          <Button small onClick={() => set({ tools: { ...defaultTools(), tool: s.tool } })}>
             {t('Reset')}
-          </button>
+          </Button>
           {lastLoad && (
             <p
               className="hint"
@@ -298,7 +286,7 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
           )}
           {log.length > 0 && <pre className="media-log">{log.join('\n')}</pre>}
         </details>
-      </section>
+      </Section>
       {made.length > 0 && !(picked && made.length === 1) && <ToolResults />}
       {picked && <ResultActions image={picked} use="Use this picture" />}
     </>

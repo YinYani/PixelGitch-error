@@ -5,6 +5,7 @@ import type { SaveKind } from '../media/saveSet';
 import { useUi } from '../store/ui';
 import { PastPictures } from './PastPictures';
 import { useLoadFile } from './useLoadFile';
+import { Section } from './Panel';
 
 /** Says it plainly when only the first frame of a moving picture is used. */
 export function FirstFrameNote() {
@@ -28,8 +29,7 @@ export function UploadZone({ save, firstFrame = false }: { save?: SaveKind; firs
   const error = useUi((s) => s.loadError);
 
   return (
-    <section className="panel-section">
-      <h2>{t('Image')}</h2>
+    <Section title={t('Image')}>
       <div
         className={`dropzone${over ? ' is-over' : ''}`}
         role="button"
@@ -72,6 +72,6 @@ export function UploadZone({ save, firstFrame = false }: { save?: SaveKind; firs
       {firstFrame && <FirstFrameNote />}
       {error && <p className="error">{t(error)}</p>}
       <PastPictures kind={save} onPick={(file) => void loadFile(file)} />
-    </section>
+    </Section>
   );
 }

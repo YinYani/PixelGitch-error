@@ -1,16 +1,11 @@
 import { blockerOf, type EffectDef, type ParamDef } from '../effects/types';
 import { useT } from '../i18n';
 import { useEditor } from '../store/editor';
+import { Button } from './Button';
+import { HYBRID_EFFECT } from './HybridControl';
 import { ParamControl } from './ParamControl';
-
-function LockIcon({ locked }: { locked: boolean }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-      <path d={locked ? 'M7 11V7a5 5 0 0 1 10 0v4' : 'M7 11V7a5 5 0 0 1 9.9-1'} />
-    </svg>
-  );
-}
+import { Toggle } from './Toggle';
+import { Tooltip } from './Tooltip';
 
 /** One effect of the editor: its switch, its lock and its parameters. */
 export function EffectCard({ def }: { def: EffectDef }) {
@@ -39,23 +34,23 @@ export function EffectCard({ def }: { def: EffectDef }) {
     />
   );
 
+  const names = ['effect', state.enabled && 'is-on', state.locked && 'is-locked', def.id === HYBRID_EFFECT && 'is-holo'];
+
   return (
-    <div className={`effect${state.enabled ? ' is-on' : ''}`}>
+    <article className={names.filter(Boolean).join(' ')}>
       <div className="effect-header">
-        <label className="effect-toggle">
-          <input type="checkbox" checked={state.enabled} onChange={() => toggleEffect(def.id)} />
-          <span className="switch" />
-          <span>{t(def.label)}</span>
-        </label>
-        <button
-          type="button"
-          className={`btn btn-small effect-lock${state.locked ? ' is-locked' : ''}`}
-          onClick={() => toggleEffectLock(def.id)}
-          title={lockLabel}
-          aria-label={lockLabel}
-        >
-          <LockIcon locked={state.locked} />
-        </button>
+        <Toggle className="effect-toggle" checked={state.enabled} onChange={() => toggleEffect(def.id)}>
+          {t(def.label)}
+        </Toggle>
+        <Tooltip text={lockLabel} side="left">
+          <Button
+            small
+            icon={state.locked ? 'locked' : 'unlocked'}
+            className={`effect-lock${state.locked ? ' is-locked' : ''}`}
+            aria-label={lockLabel}
+            onClick={() => toggleEffectLock(def.id)}
+          />
+        </Tooltip>
       </div>
       <div className="effect-params">{basic.map(control)}</div>
       {advanced.length > 0 && (
@@ -64,6 +59,6 @@ export function EffectCard({ def }: { def: EffectDef }) {
           <div className="effect-params">{advanced.map(control)}</div>
         </details>
       )}
-    </div>
+    </article>
   );
 }

@@ -6,6 +6,7 @@ export type Lang = 'ru' | 'en';
 export const RU = {
   // Top bar
   Language: 'Язык',
+  Sections: 'Разделы',
   Randomize: 'Случайная комбинация',
   'Randomize all effects and settings': 'Случайно включить эффекты и подобрать параметры',
   Undo: 'Отменить',

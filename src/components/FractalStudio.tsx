@@ -14,6 +14,8 @@ import { drawOverlay, OverlayControl, OverlayLayer } from './PictureOverlay';
 import { NumberInput } from './NumberInput';
 import { Slider } from './Slider';
 import { useZoom } from './useZoom';
+import { Button } from './Button';
+import { Section } from './Panel';
 
 const PREVIEW_MAX_SIDE = 1000;
 const TYPING_PAUSE_MS = 250;
@@ -204,23 +206,23 @@ export function FractalStudio() {
     <main className="background-studio" data-testid="fractal-studio">
       <aside className="panel bg-panel">
         <BackgroundTabs />
-        <section className="panel-section">
-          <button
-            type="button"
-            className="btn btn-accent fractal-generate"
+        <Section>
+          <Button
+            look="accent"
+            className="fractal-generate"
             data-testid="fractal-generate"
             disabled={task.kind === 'full'}
             onClick={generate}
           >
             {t('Create background')}
-          </button>
+          </Button>
           <p className="hint">{t('Every press makes a new picture.')}</p>
           {busy ? (
             <div className="fractal-progress">
               <progress max={1} value={task.progress} aria-label={t('Drawing…')} />
-              <button type="button" className="btn btn-small fractal-cancel" onClick={cancel}>
+              <Button small className="fractal-cancel" onClick={cancel}>
                 {t('Cancel')}
-              </button>
+              </Button>
             </div>
           ) : null}
           <p className={`bg-status fractal-status${busy ? ' is-busy' : ''}`} aria-live="polite">
@@ -233,25 +235,20 @@ export function FractalStudio() {
                   : ''}
           </p>
           {!busy && !fresh && (
-            <button type="button" className="btn btn-small fractal-again" onClick={() => setAttempt((n) => n + 1)}>
+            <Button small className="fractal-again" onClick={() => setAttempt((n) => n + 1)}>
               {t('Draw again')}
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn fractal-export" disabled={busy || !fresh} onClick={() => void onExport()}>
+          <Button className="fractal-export" disabled={busy || !fresh} onClick={() => void onExport()}>
             {t('Download')}
-          </button>
+          </Button>
           <div className="fractal-next">
-            <button
-              type="button"
-              className="btn btn-small fractal-to-editor"
-              disabled={busy || !fresh}
-              onClick={() => void openIn('editor')}
-            >
+            <Button small className="fractal-to-editor" disabled={busy || !fresh} onClick={() => void openIn('editor')}>
               {t('Add effects')}
-            </button>
-            <button type="button" className="btn btn-small fractal-to-gif" disabled={busy || !fresh} onClick={() => void openIn('gif')}>
+            </Button>
+            <Button small className="fractal-to-gif" disabled={busy || !fresh} onClick={() => void openIn('gif')}>
               {t('Make a GIF')}
-            </button>
+            </Button>
           </div>
           <details className="advanced fractal-advanced">
             <summary>{t('Advanced')}</summary>
@@ -332,22 +329,17 @@ export function FractalStudio() {
               <p className="hint fractal-about">{t('This name has no well-known picture, so here is our own version.')}</p>
             )}
           </details>
-        </section>
+        </Section>
 
         <OverlayControl />
 
         {history.length > 0 && (
-          <section className="panel-section" aria-label={t('Past pictures')}>
+          <Section aria-label={t('Past pictures')}>
             <div className="section-head">
               <h2>{t('Past pictures')}</h2>
-              <button
-                type="button"
-                className="btn btn-small fractal-history-clear"
-                aria-label={`${t('Clear')}: ${t('Past pictures')}`}
-                onClick={clearHistory}
-              >
+              <Button small className="fractal-history-clear" aria-label={`${t('Clear')}: ${t('Past pictures')}`} onClick={clearHistory}>
                 {t('Clear')}
-              </button>
+              </Button>
             </div>
             <div className="fractal-history">
               {history.map((e) => {
@@ -368,7 +360,7 @@ export function FractalStudio() {
                 );
               })}
             </div>
-          </section>
+          </Section>
         )}
       </aside>
       <div ref={zoomRef} className={`bg-stage fractal-stage ${zoom.className}`}>

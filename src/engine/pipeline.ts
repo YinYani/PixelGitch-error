@@ -1,8 +1,10 @@
 import { PIPELINE } from '../effects/registry';
 import { distortParams } from '../effects/strength';
-import type { Img } from '../effects/types';
+import { shrink } from '../effects/texture';
+import type { Ctx, Img } from '../effects/types';
 import type { Settings } from '../store/settings';
 import { normalizeParams } from './params';
+import { PREVIEW_MAX_SIDE } from './source';
 
 /** Long side (px) that size parameters are expressed against. */
 export const REFERENCE_SIDE = 1000;
@@ -28,15 +30,28 @@ function makeCtx(src: Img, settings: Settings) {
  * Image Output.
  */
 export function renderPipeline(src: Img, settings: Settings): Img {
-  const ctx = makeCtx(src, settings);
+  const img = runEffects(src, settings);
+  return img === src ? { width: src.width, height: src.height, data: new Uint8ClampedArray(src.data) } : img;
+}
+
+/** The effect that picks its colours from the whole picture: a tiny difference can turn the choice. */
+const PICKS_COLOURS = 'quantize';
+
+/** Runs the effects in order; with `until`, only those before it. */
+function runEffects(src: Img, settings: Settings, until?: string): Img {
+  const ctx: Ctx = makeCtx(src, settings);
+  const size = Math.max(src.width, src.height) / PREVIEW_MAX_SIDE;
   let img: Img = src;
   for (const def of PIPELINE) {
+    if (def.id === until) break;
     const st = settings.effects[def.id];
     if (!st?.enabled) continue;
+    // A picture larger than the preview takes the colours the preview shows.
+    ctx.guide = def.id === PICKS_COLOURS && size > 1 ? runEffects(shrink(src, size), settings, def.id) : undefined;
     const params = normalizeParams(def.params, st.params);
     img = def.fn(img, distortParams(def.id, def.params, params, ctx.g), ctx);
   }
-  return img === src ? { width: src.width, height: src.height, data: new Uint8ClampedArray(src.data) } : img;
+  return img;
 }
 
 interface CacheEntry {

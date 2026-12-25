@@ -8,6 +8,9 @@ import { useGif } from '../../store/gif';
 import { useUi } from '../../store/ui';
 import { UploadZone } from '../UploadZone';
 import { layerLabel } from './texts';
+import { Button } from '../Button';
+import { Section } from '../Panel';
+import { Toggle } from '../Toggle';
 
 export function EffectList() {
   const t = useT();
@@ -19,29 +22,29 @@ export function EffectList() {
   const start = (kind: Layer['kind']) => (kind === 'background' && solid ? ON_TOP : undefined);
   const has = (kind: Layer['kind'], ref: string) => layers.some((l) => l.kind === kind && l.ref === ref);
   const item = (kind: Layer['kind'], ref: string) => (
-    <label key={ref} className="check gif-pick" data-ref={`${kind}:${ref}`}>
-      <input type="checkbox" checked={has(kind, ref)} onChange={() => toggle(kind, ref, start(kind))} />
+    <Toggle
+      look="tick"
+      className="gif-pick"
+      key={ref}
+      data-ref={`${kind}:${ref}`}
+      checked={has(kind, ref)}
+      onChange={() => toggle(kind, ref, start(kind))}
+    >
       {t(layerLabel({ kind, ref }))}
-    </label>
+    </Toggle>
   );
   return (
     <aside className="panel gif-list">
       <UploadZone save="gif" />
-      <section className="panel-section">
-        <h2>{t('GIF Effects')}</h2>
+      <Section title={t('GIF Effects')}>
         <p className="hint">{t('Tick an effect, then press Play.')}</p>
         <div className="gif-list-actions">
-          <button
-            type="button"
-            className="btn btn-small gif-import"
-            disabled={!editorHasEffects}
-            onClick={() => importEditor(useEditor.getState().settings)}
-          >
+          <Button small className="gif-import" disabled={!editorHasEffects} onClick={() => importEditor(useEditor.getState().settings)}>
             {t('Take from editor')}
-          </button>
-          <button type="button" className="btn btn-small gif-clear" disabled={!layers.length} onClick={clear}>
+          </Button>
+          <Button small className="gif-clear" disabled={!layers.length} onClick={clear}>
             {t('Clear')}
-          </button>
+          </Button>
         </div>
         <fieldset className="gif-group gif-fractals">
           <legend>{t('Moving patterns')}</legend>
@@ -57,7 +60,7 @@ export function EffectList() {
           <legend>{t('Backgrounds')}</legend>
           {BACKGROUND_STYLES.map((s) => item('background', s))}
         </fieldset>
-      </section>
+      </Section>
     </aside>
   );
 }

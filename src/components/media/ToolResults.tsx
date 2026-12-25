@@ -8,6 +8,8 @@ import { baseName, fileBlob, frameName, resultName } from '../../media/toolFiles
 import { useMedia } from '../../store/media';
 import { usePictures } from '../../store/pictures';
 import { formatBytes } from './shared';
+import { Button } from '../Button';
+import { Section } from '../Panel';
 
 /** More frames than this would push the other pictures out of the set. */
 const FRAMES_ADDED = 30;
@@ -35,19 +37,19 @@ export function ToolResults() {
     void addFrames(made, files);
   };
   return (
-    <section className="panel-section media-actions" data-testid="ffmpeg-result" data-count={made.length} data-bytes={bytes}>
+    <Section className="media-actions" data-testid="ffmpeg-result" data-count={made.length} data-bytes={bytes}>
       <p className="hint">
         {many ? `${t('Pictures')}: ${made.length}, ` : ''}
         {formatBytes(bytes)}
       </p>
-      <button type="button" className="btn btn-accent media-download" onClick={download}>
+      <Button look="accent" className="media-download" onClick={download}>
         {t(many ? 'Download all (ZIP)' : 'Download')}
-      </button>
+      </Button>
       {many && (
         <>
-          <button type="button" className="btn btn-small media-add-all" disabled={added === made} onClick={addAll}>
+          <Button small className="media-add-all" disabled={added === made} onClick={addAll}>
             {t(added === made ? 'Added to “My pictures”' : 'Add to “My pictures”')}
-          </button>
+          </Button>
           {made.length > FRAMES_ADDED && (
             <p className="hint">
               {t('Only the first ones are added:')} {FRAMES_ADDED}
@@ -56,6 +58,6 @@ export function ToolResults() {
           <p className="hint">{t('Press a frame to use it, or ↓ to save it alone. The others stay.')}</p>
         </>
       )}
-    </section>
+    </Section>
   );
 }

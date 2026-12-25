@@ -6,6 +6,8 @@ import { Cancelled } from '../../media/ffmpeg';
 import { useMedia } from '../../store/media';
 import { NumberInput } from '../NumberInput';
 import { useUi, type AppMode, type SourceImage } from '../../store/ui';
+import { Button } from '../Button';
+import { Section } from '../Panel';
 
 export const formatBytes = (n: number) =>
   n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
@@ -63,9 +65,9 @@ export function WorkStatus({ state }: { state: Pick<ReturnType<typeof useWork>, 
           {t(work.label)} {work.value !== null && `${Math.round(work.value * 100)}%`} {work.detail}
         </span>
         <progress max={1} value={work.value ?? undefined} aria-label={t(work.label)} />
-        <button type="button" className="btn btn-small media-cancel" onClick={cancel}>
+        <Button small className="media-cancel" onClick={cancel}>
           {t('Cancel')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -91,30 +93,29 @@ export function ResultActions({ image, use }: { image: SourceImage; use: TextKey
     if (tab) useUi.getState().set({ backgroundTab: tab });
   };
   return (
-    <section className="panel-section media-actions" data-testid="media-actions">
-      <button type="button" className="btn btn-accent media-download" onClick={() => downloadBlob(image.original, image.name)}>
+    <Section className="media-actions" data-testid="media-actions">
+      <Button look="accent" className="media-download" onClick={() => downloadBlob(image.original, image.name)}>
         {t('Download')}
-      </button>
-      <button type="button" className="btn media-use" onClick={go()}>
+      </Button>
+      <Button className="media-use" onClick={go()}>
         {t(use)}
-      </button>
+      </Button>
       <h2>{t('Send to')}</h2>
       <div className="media-send">
-        <button type="button" className="btn btn-small" data-to="editor" onClick={go('editor')}>
+        <Button small data-to="editor" onClick={go('editor')}>
           {t('Editor and effects')}
-        </button>
-        <button type="button" className="btn btn-small" data-to="gif" onClick={go('gif')}>
+        </Button>
+        <Button small data-to="gif" onClick={go('gif')}>
           {t('GIF Effects')}
-        </button>
-        <button type="button" className="btn btn-small" data-to="fractals" onClick={go('backgrounds', 'fractals')}>
+        </Button>
+        <Button small data-to="fractals" onClick={go('backgrounds', 'fractals')}>
           {t('Fractals')}
-        </button>
-        <button type="button" className="btn btn-small" data-to="styles" onClick={go('backgrounds', 'styles')}>
+        </Button>
+        <Button small data-to="styles" onClick={go('backgrounds', 'styles')}>
           {t('Backgrounds')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-small"
+        </Button>
+        <Button
+          small
           data-to="convert"
           onClick={() => {
             go('media')();
@@ -122,9 +123,9 @@ export function ResultActions({ image, use }: { image: SourceImage; use: TextKey
           }}
         >
           {t('Converter')}
-        </button>
+        </Button>
       </div>
-    </section>
+    </Section>
   );
 }
 

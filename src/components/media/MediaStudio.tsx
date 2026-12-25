@@ -8,6 +8,9 @@ import { ConvertStage, ConvertTab } from './ConvertTab';
 import { EnhanceStage, EnhanceTab } from './EnhanceTab';
 import { FfmpegStage } from './FfmpegStage';
 import { FfmpegTab } from './FfmpegTab';
+import { Button } from '../Button';
+import { Tabs } from '../Tabs';
+import { Section } from '../Panel';
 
 const TABS: { id: MediaTab; label: TextKey }[] = [
   { id: 'convert', label: 'Convert' },
@@ -24,27 +27,20 @@ export default function MediaStudio() {
   return (
     <main className="media-studio" data-testid="media-studio">
       <aside className="panel media-panel">
-        <div className="bg-tabs" role="group" aria-label={t('Media Studio')}>
-          {TABS.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              data-tab={x.id}
-              className={`btn btn-small${tab === x.id ? ' is-active' : ''}`}
-              aria-pressed={tab === x.id}
-              onClick={() => setMedia({ tab: x.id })}
-            >
-              {t(x.label)}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          className="bg-tabs"
+          label={t('Media Studio')}
+          value={tab}
+          items={TABS.map((x) => ({ id: x.id, label: t(x.label) }))}
+          onChange={(next) => setMedia({ tab: next })}
+        />
         {tab !== 'ffmpeg' && <UploadZone save={tab === 'convert' ? 'convert' : undefined} />}
         {tab !== 'ffmpeg' && source?.parent && (
-          <section className="panel-section">
-            <button type="button" className="btn btn-small media-original" onClick={() => void sendTo(source.parent!)}>
+          <Section>
+            <Button small className="media-original" onClick={() => void sendTo(source.parent!)}>
               {t('Back to the original')}
-            </button>
-          </section>
+            </Button>
+          </Section>
         )}
         {tab === 'convert' ? (
           <ConvertTab source={source} />

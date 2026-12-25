@@ -1,8 +1,10 @@
-import { useState, type PointerEvent } from 'react';
+import { useState } from 'react';
 import { useT } from '../../i18n';
 import type { SourceImage } from '../../store/ui';
 import { useZoom } from '../useZoom';
 import { useObjectUrl } from './shared';
+import { SplitDivider } from '../SplitDivider';
+import { Tabs } from '../Tabs';
 
 /** Original and result one over the other, with a movable border. */
 export function CompareView({ before, after, busy }: { before: SourceImage; after: SourceImage | null; busy: boolean }) {
@@ -32,11 +34,6 @@ export function CompareView({ before, after, busy }: { before: SourceImage; afte
     max: (fit) => Math.max(fit * 16, real * 8),
   });
   const percent = zoom.isFit ? 0 : zoom.scale / real;
-  const dragBorder = (e: PointerEvent<HTMLDivElement>) => {
-    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    const r = e.currentTarget.parentElement!.getBoundingClientRect();
-    setSplit(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)));
-  };
   return (
     <div className="media-compare" data-testid="media-compare">
       <div ref={zoomRef} className={`media-view ${zoom.className}`}>
@@ -62,12 +59,7 @@ export function CompareView({ before, after, busy }: { before: SourceImage; afte
                 className={busy ? 'is-old' : ''}
                 style={{ ...fresh?.style, clipPath: `inset(0 0 0 ${split}%)` }}
               />
-              <div
-                className="divider"
-                style={{ left: `${split}%` }}
-                onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-                onPointerMove={dragBorder}
-              />
+              <SplitDivider split={split} onSplit={setSplit} />
               <span className="tag tag-left">{t('Original')}</span>
               <span className="tag tag-right">{t('Result')}</span>
               <input
@@ -84,22 +76,15 @@ export function CompareView({ before, after, busy }: { before: SourceImage; afte
           )}
         </div>
       </div>
-      <div className="media-zoom" role="group" aria-label={t('Zoom')}>
-        {[0, 1, 2].map((z) => {
-          const on = Math.abs(percent - z) < 0.005;
-          return (
-            <button
-              key={z}
-              type="button"
-              className={`btn btn-small${on ? ' is-active' : ''}`}
-              aria-pressed={on}
-              onClick={() => (z ? zoom.zoomTo(z * real) : zoom.reset())}
-            >
-              {z ? `${z * 100}%` : t('Fit')}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        look="chips"
+        className="media-zoom"
+        label={t('Zoom')}
+        data="zoom"
+        value={[0, 1, 2].find((z) => Math.abs(percent - z) < 0.005) ?? null}
+        items={[0, 1, 2].map((z) => ({ id: z, label: z ? `${z * 100}%` : t('Fit') }))}
+        onChange={(z) => (z ? zoom.zoomTo(z * real) : zoom.reset())}
+      />
     </div>
   );
 }

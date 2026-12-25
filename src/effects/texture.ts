@@ -106,7 +106,7 @@ export const noise: EffectFn = (src, p, ctx) => {
 };
 
 /** Averages the picture down so that one cell is about `size` pixels. */
-function shrink(src: Img, size: number): Img {
+export function shrink(src: Img, size: number): Img {
   const w = Math.max(1, Math.round(src.width / size)),
     h = Math.max(1, Math.round(src.height / size));
   const sum = new Float32Array(w * h * 4),

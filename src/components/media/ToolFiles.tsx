@@ -7,6 +7,7 @@ import { usePictures } from '../../store/pictures';
 import type { SourceImage } from '../../store/ui';
 import { PastPictures } from '../PastPictures';
 import { formatBytes } from './shared';
+import { Button } from '../Button';
 
 /** A long row of video frames must not push every other picture out. */
 const KEPT_AT_ONCE = 6;
@@ -80,9 +81,9 @@ export function ToolFiles({ source, accept, many = false }: { source: SourceImag
         }}
       />
       {tool === 'picture' && source && (
-        <button type="button" className="btn btn-small media-current" onClick={() => addCurrent(source)}>
+        <Button small className="media-current" onClick={() => addCurrent(source)}>
           {t('Take the current picture')}
-        </button>
+        </Button>
       )}
       {TAKES_PICTURES.includes(tool) && <PastPictures onPick={(f) => add([f])} />}
       {files.length > 0 && (
@@ -92,18 +93,13 @@ export function ToolFiles({ source, accept, many = false }: { source: SourceImag
               <span title={f.name}>{f.name}</span>
               <small>{formatBytes(f.size)}</small>
               {tool === 'join' && i > 0 && (
-                <button type="button" className="btn btn-small" aria-label={`${t('Move earlier')}: ${f.name}`} onClick={() => moveUp(i)}>
+                <Button small aria-label={`${t('Move earlier')}: ${f.name}`} onClick={() => moveUp(i)}>
                   ↑
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="btn btn-small"
-                aria-label={`${t('Delete')}: ${f.name}`}
-                onClick={() => change(files.filter((_, k) => k !== i))}
-              >
+              <Button small aria-label={`${t('Delete')}: ${f.name}`} onClick={() => change(files.filter((_, k) => k !== i))}>
                 ×
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

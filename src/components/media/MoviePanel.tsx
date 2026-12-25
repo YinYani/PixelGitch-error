@@ -2,6 +2,9 @@ import type { ReactNode } from 'react';
 import { useT, type TextKey } from '../../i18n';
 import type { MovieFormat } from '../../media/enhanceMovie';
 import type { EnhancedMovie } from '../../store/media';
+import { Button } from '../Button';
+import { Tabs } from '../Tabs';
+import { Section } from '../Panel';
 
 /** Waiting longer than this is announced as long. */
 const LONG_SECONDS = 120;
@@ -44,15 +47,10 @@ export function MoviePanel({ size, plain, effects, format, sizesOff, moving, res
   const t = useT();
   const choice = (id: 'plain' | 'effects', label: TextKey, c: MovieChoice) => (
     <div className="media-choice" data-choice={id}>
-      <button
-        type="button"
-        className="btn btn-accent media-movie-run"
-        disabled={moving || !c.ready || c.done || !!c.problem}
-        onClick={c.onStart}
-      >
+      <Button look="accent" className="media-movie-run" disabled={moving || !c.ready || c.done || !!c.problem} onClick={c.onStart}>
         {c.done && '✓ '}
         {t(label)}
-      </button>
+      </Button>
       {c.problem ? (
         <p className="media-warning" data-testid="movie-warning">
           {t(c.problem)}
@@ -72,27 +70,19 @@ export function MoviePanel({ size, plain, effects, format, sizesOff, moving, res
     </div>
   );
   return (
-    <section className="panel-section media-movie" data-testid="enhance-movie">
-      <h2>{t('Result')}</h2>
+    <Section title={t('Result')} className="media-movie" data-testid="enhance-movie">
       {!result && plain.frames !== null && (
         <p className="hint">{t('The picture shown is a sample: the first frame. Press the button to improve all frames.')}</p>
       )}
       {(plain.frames !== null || effects.frames !== null) && (
-        <div className="media-formats" role="group" aria-label={t('Save as')}>
-          {(['gif', 'webp'] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              data-movie={f}
-              disabled={moving}
-              className={`btn btn-small${format === f ? ' is-active' : ''}`}
-              aria-pressed={format === f}
-              onClick={() => onFormat(f)}
-            >
-              {f === 'gif' ? 'GIF' : 'WebP'}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          look="chips"
+          label={t('Save as')}
+          data="movie"
+          value={format}
+          items={(['gif', 'webp'] as const).map((f) => ({ id: f, label: f === 'gif' ? 'GIF' : 'WebP', disabled: moving }))}
+          onChange={onFormat}
+        />
       )}
       {sizesOff && (
         <p className="hint" data-testid="movie-sizes">
@@ -108,6 +98,6 @@ export function MoviePanel({ size, plain, effects, format, sizesOff, moving, res
           {Math.abs(result.after.ms / result.wanted.ms - 1) > 0.05 && ` ${t('This format cannot repeat the speed exactly.')}`}
         </p>
       )}
-    </section>
+    </Section>
   );
 }

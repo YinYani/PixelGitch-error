@@ -6,6 +6,7 @@ import { fileBlob, frameName, mediaKind } from '../../media/toolFiles';
 import { useMedia } from '../../store/media';
 import { useZoom } from '../useZoom';
 import { useObjectUrl } from './shared';
+import { Button } from '../Button';
 
 function PictureView(props: ComponentProps<'img'>) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
@@ -93,9 +94,9 @@ export function FfmpegStage() {
             />
           ))}
           {made.length > shown && (
-            <button type="button" className="btn btn-small media-more" onClick={() => setMore({ made, shown: shown + FRAMES_SHOWN })}>
+            <Button small className="media-more" onClick={() => setMore({ made, shown: shown + FRAMES_SHOWN })}>
               {t('Show more')} ({shown} / {made.length})
-            </button>
+            </Button>
           )}
         </div>
       ) : (

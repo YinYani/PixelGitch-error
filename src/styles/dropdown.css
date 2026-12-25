@@ -1,0 +1,87 @@
+/* The native list, opened on glass where the browser allows it. Elsewhere it stays as the system draws it. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    padding-right: var(--s2);
+    background-image: none;
+  }
+  .topbar select {
+    min-width: 76px;
+  }
+  select::picker-icon {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: -3px 2px 0;
+    border: solid var(--text-soft);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    transition: transform var(--t-dropdown) var(--ease);
+  }
+  select:open::picker-icon {
+    transform: translateY(3px) rotate(225deg);
+  }
+  ::picker(select) {
+    max-height: min(340px, 60vh);
+    margin: 6px 0;
+    padding: var(--s1);
+    overflow-y: auto;
+    border: 1px solid var(--border-control);
+    border-radius: var(--r-md);
+    background: var(--glass-float);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-inset), var(--shadow-2);
+    color: var(--text);
+    scrollbar-width: thin;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    transition:
+      opacity var(--t-dropdown) var(--ease),
+      transform var(--t-dropdown) var(--ease),
+      display var(--t-dropdown) allow-discrete,
+      overlay var(--t-dropdown) allow-discrete;
+  }
+  select:open::picker(select) {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
+  }
+  option {
+    min-height: var(--h-control-small);
+    padding: var(--s1) var(--s2);
+    border-radius: var(--r-sm);
+    background: transparent;
+    font: 400 var(--text-sm) / 1.4 var(--font-ui);
+    cursor: pointer;
+    transition: background-color var(--t-hover) var(--ease);
+  }
+  option:hover,
+  option:focus-visible {
+    background: var(--surface-hover);
+  }
+  option:checked {
+    background: var(--state-tint-strong);
+    color: var(--state-active-text);
+  }
+  option::checkmark {
+    color: var(--c-hot-pink);
+  }
+  /* The blur under an open list is worked out once, not for every step of the light. */
+  .app:has(select:open)::before,
+  .app:has(select:open)::after {
+    animation-play-state: paused;
+  }
+}

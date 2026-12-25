@@ -1,5 +1,6 @@
 import { useT } from '../../i18n';
 import { trimRange, useGif } from '../../store/gif';
+import { Range } from '../Range';
 
 /** The timeline: the thumb in the middle moves through the frames, the ones at the ends cut the GIF. */
 export function Timeline({
@@ -22,8 +23,7 @@ export function Timeline({
     <div className="gif-time">
       <div className="gif-trim">
         <div className="gif-trim-kept" style={{ left: share(first), right: share(count - end) }} />
-        <input
-          type="range"
+        <Range
           className="gif-trim-from"
           // Near the end both handles meet; the one that can still move stays on top.
           style={{ zIndex: first > count / 2 ? 1 : 0 }}
@@ -33,14 +33,13 @@ export function Timeline({
           disabled={disabled}
           aria-label={t('Cut the start')}
           title={t('Cut the start')}
-          onChange={(e) => {
-            const v = Math.min(end - 2, Number(e.target.value));
+          onChange={(to) => {
+            const v = Math.min(end - 2, to);
             set({ from: v / count });
             onSeek(v);
           }}
         />
-        <input
-          type="range"
+        <Range
           className="gif-trim-to"
           min={0}
           max={count}
@@ -48,22 +47,21 @@ export function Timeline({
           disabled={disabled}
           aria-label={t('Cut the end')}
           title={t('Cut the end')}
-          onChange={(e) => {
-            const v = Math.max(first + 2, Number(e.target.value));
+          onChange={(to) => {
+            const v = Math.max(first + 2, to);
             set({ to: v / count });
             onSeek(v - 1);
           }}
         />
       </div>
-      <input
-        type="range"
+      <Range
         className="gif-timeline"
         min={0}
         max={count - 1}
         value={index}
         disabled={disabled}
         aria-label={t('Timeline')}
-        onChange={(e) => onSeek(Math.min(end - 1, Math.max(first, Number(e.target.value))))}
+        onChange={(v) => onSeek(Math.min(end - 1, Math.max(first, v)))}
       />
     </div>
   );

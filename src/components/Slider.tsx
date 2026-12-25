@@ -1,4 +1,5 @@
 import { NumberInput } from './NumberInput';
+import { Range } from './Range';
 
 interface Props {
   label: string;
@@ -30,16 +31,7 @@ export function Slider({ label, value, min, max, step = 1, disabled, title, onRe
           )}
         </span>
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        aria-label={label}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
+      <Range min={min} max={max} step={step} value={value} disabled={disabled} aria-label={label} onChange={onChange} />
     </div>
   );
 }

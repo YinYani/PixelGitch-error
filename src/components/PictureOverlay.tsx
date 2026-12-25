@@ -2,6 +2,8 @@ import { useT } from '../i18n';
 import { useUi } from '../store/ui';
 import { Slider } from './Slider';
 import { FirstFrameNote } from './UploadZone';
+import { Section } from './Panel';
+import { Toggle } from './Toggle';
 
 /** Where the picture goes on a background of w × h: centred, whole, at the chosen size. */
 function overlayRect(w: number, h: number, pw: number, ph: number, size: number) {
@@ -45,13 +47,12 @@ export function OverlayControl() {
   const { source, overlay, overlaySize, set } = useUi();
   if (!source) return null;
   return (
-    <section className="panel-section overlay-control">
-      <label className="check">
-        <input type="checkbox" checked={overlay} onChange={(e) => set({ overlay: e.target.checked })} />
+    <Section className="overlay-control">
+      <Toggle checked={overlay} onChange={(e) => set({ overlay: e.target.checked })}>
         {t('Put my picture on top')}
-      </label>
+      </Toggle>
       {overlay && <FirstFrameNote />}
       {overlay && <Slider label={t('Picture size, %')} value={overlaySize} min={10} max={100} onChange={(v) => set({ overlaySize: v })} />}
-    </section>
+    </Section>
   );
 }

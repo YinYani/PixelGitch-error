@@ -3,6 +3,7 @@ import { defaultFilters, type Filters, type Look } from '../../media/ffmpegArgs'
 import { useMedia } from '../../store/media';
 import { Slider } from '../Slider';
 import { NumberField } from './shared';
+import { Button } from '../Button';
 
 const LOOKS: { id: Look; label: TextKey }[] = [
   { id: 'none', label: 'As it is' },
@@ -85,13 +86,9 @@ export function FilterSettings() {
           onChange={(v) => change({ [key]: v })}
         />
       ))}
-      <button
-        type="button"
-        className="btn btn-small"
-        onClick={() => useMedia.getState().set({ tools: { ...tools, filters: defaultFilters() } })}
-      >
+      <Button small onClick={() => useMedia.getState().set({ tools: { ...tools, filters: defaultFilters() } })}>
         {t('Reset')}
-      </button>
+      </Button>
     </details>
   );
 }

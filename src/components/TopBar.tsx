@@ -1,12 +1,23 @@
 import { downloadBlob, exportFilename, renderExport } from '../engine/export';
-import { useLang, useT, type Lang } from '../i18n';
+import { useLang, useT, type Lang, type TextKey } from '../i18n';
 import { useEditor } from '../store/editor';
-import { useUi, type ExportFormat } from '../store/ui';
+import { useUi, type AppMode, type ExportFormat } from '../store/ui';
+import { Button } from './Button';
 import { NumberInput } from './NumberInput';
+import { Range } from './Range';
+import { Tabs } from './Tabs';
+import { Tooltip } from './Tooltip';
 
 const LANGS: { id: Lang; label: string; name: string }[] = [
   { id: 'ru', label: 'RU', name: 'Русский' },
   { id: 'en', label: 'EN', name: 'English' },
+];
+
+const MODES: { id: AppMode; label: TextKey }[] = [
+  { id: 'editor', label: 'Editor' },
+  { id: 'backgrounds', label: 'Backgrounds' },
+  { id: 'gif', label: 'GIF Effects' },
+  { id: 'media', label: 'Media Studio' },
 ];
 
 interface TopBarProps {
@@ -42,103 +53,50 @@ export function TopBar({ onOpenLeft, onOpenRight, showLeft, showRight }: TopBarP
   };
 
   return (
-    <header className="topbar">
-      {editing && showLeft && (
-        <button className="btn btn-small" onClick={onOpenLeft} aria-label={t('Effects')} title={t('Effects')}>
-          ☰
-        </button>
-      )}
+    <header className={`topbar${editing ? ' is-editing' : ''}`}>
+      {editing && showLeft && <Button small icon="menu" className="open-left" onClick={onOpenLeft} aria-label={t('Effects')} />}
       <h1 className="logo">
         PIXEL<span>//</span>ERROR
       </h1>
-      <div className="topbar-group mode-switch" role="group" aria-label={t('Background generator')}>
-        <button
-          type="button"
-          className={`btn btn-small mode-tab${editing ? ' is-active' : ''}`}
-          aria-pressed={editing}
-          onClick={() => set({ mode: 'editor' })}
-        >
-          {t('Editor')}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-small mode-tab${mode === 'backgrounds' ? ' is-active' : ''}`}
-          aria-pressed={mode === 'backgrounds'}
-          onClick={() => set({ mode: 'backgrounds' })}
-        >
-          {t('Backgrounds')}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-small mode-tab${mode === 'gif' ? ' is-active' : ''}`}
-          aria-pressed={mode === 'gif'}
-          onClick={() => set({ mode: 'gif' })}
-        >
-          {t('GIF Effects')}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-small mode-tab${mode === 'media' ? ' is-active' : ''}`}
-          aria-pressed={mode === 'media'}
-          onClick={() => set({ mode: 'media' })}
-        >
-          {t('Media Studio')}
-        </button>
-      </div>
+      <Tabs
+        className="mode-switch"
+        label={t('Sections')}
+        data="mode"
+        value={mode}
+        items={MODES.map((m) => ({ id: m.id, label: t(m.label), className: 'mode-tab' }))}
+        onChange={(next) => set({ mode: next })}
+      />
       {editing && (
         <>
-          <div className="topbar-group">
-            <button
-              className="btn btn-small"
-              onClick={randomize}
-              title={t('Randomize all effects and settings')}
-              aria-label={t('Randomize')}
-            >
-              {t('Randomize')}
-            </button>
+          <div className="topbar-group create">
+            <Tooltip text={t('Randomize all effects and settings')}>
+              <Button small look="rainbow" icon="shuffle" onClick={randomize} aria-label={t('Randomize')}>
+                {t('Randomize')}
+              </Button>
+            </Tooltip>
+            <Tooltip text={t('Seed for reproducible generation')}>
+              <label className="seed">
+                <span>{t('Seed')}</span>
+                <NumberInput className="seed-input" min={0} max={2147483647} value={seed} aria-label={t('Seed')} onChange={setSeed} />
+              </label>
+            </Tooltip>
           </div>
-          <div className="topbar-group seed-group">
-            <label className="seed" title={t('Seed for reproducible generation')}>
-              <span>{t('Seed')}</span>
-              <NumberInput
-                className="seed-input"
-                min={0}
-                max={2147483647}
-                value={seed}
-                aria-label={t('Seed')}
-                title={t('Seed for reproducible generation')}
-                onChange={setSeed}
-              />
-            </label>
-          </div>
-        </>
-      )}
-      <div className="topbar-group lang-switch" role="group" aria-label={t('Language')}>
-        {LANGS.map((l) => (
-          <button
-            key={l.id}
-            className={`btn btn-small${lang === l.id ? ' is-active' : ''}`}
-            aria-pressed={lang === l.id}
-            title={l.name}
-            lang={l.id}
-            onClick={() => setLang(l.id)}
-          >
-            {l.label}
-          </button>
-        ))}
-      </div>
-      {editing && (
-        <>
-          <div className="topbar-group">
-            <button className="btn" onClick={undo} disabled={!canUndo} title={t('Undo (Ctrl+Z)')}>
-              {t('Undo')}
-            </button>
-            <button className="btn" onClick={redo} disabled={!canRedo} title={t('Redo (Ctrl+Shift+Z)')}>
-              {t('Redo')}
-            </button>
-            <button className="btn" onClick={reset} title={t('Turn every effect off and restore default settings')}>
-              {t('Reset')}
-            </button>
+          <div className="topbar-group history">
+            <Tooltip text={t('Undo (Ctrl+Z)')}>
+              <Button small icon="undo" onClick={undo} disabled={!canUndo}>
+                {t('Undo')}
+              </Button>
+            </Tooltip>
+            <Tooltip text={t('Redo (Ctrl+Shift+Z)')}>
+              <Button small icon="redo" onClick={redo} disabled={!canRedo}>
+                {t('Redo')}
+              </Button>
+            </Tooltip>
+            <Tooltip text={t('Turn every effect off and restore default settings')}>
+              <Button small icon="reset" onClick={reset}>
+                {t('Reset')}
+              </Button>
+            </Tooltip>
           </div>
           <div className="topbar-group export">
             <select
@@ -155,13 +113,12 @@ export function TopBar({ onOpenLeft, onOpenRight, showLeft, showRight }: TopBarP
                 <span>
                   {t('Quality')} {exportQuality}
                 </span>
-                <input
-                  type="range"
+                <Range
                   min={10}
                   max={100}
                   value={exportQuality}
                   aria-label={t('Export quality')}
-                  onChange={(e) => set({ exportQuality: Number(e.target.value) })}
+                  onChange={(v) => set({ exportQuality: v })}
                 />
               </label>
             )}
@@ -175,16 +132,22 @@ export function TopBar({ onOpenLeft, onOpenRight, showLeft, showRight }: TopBarP
                 onChange={(e) => set({ exportFill: e.target.value })}
               />
             )}
-            <button className="btn btn-accent" onClick={onExport} disabled={!source || exporting}>
+            <Button look="accent" icon="download" aria-busy={exporting} onClick={onExport} disabled={!source || exporting}>
               {t(exporting ? 'Exporting…' : 'Export')}
-            </button>
-            {showRight && (
-              <button className="btn btn-small" onClick={onOpenRight} aria-label={t('Effect settings')} title={t('Effect settings')}>
-                ⚙
-              </button>
-            )}
+            </Button>
           </div>
         </>
+      )}
+      <Tabs
+        className="lang-switch"
+        label={t('Language')}
+        data="lang"
+        value={lang}
+        items={LANGS.map((l) => ({ id: l.id, label: l.label, title: l.name, lang: l.id }))}
+        onChange={setLang}
+      />
+      {editing && showRight && (
+        <Button small icon="sliders" className="open-right" onClick={onOpenRight} aria-label={t('Effect settings')} />
       )}
     </header>
   );

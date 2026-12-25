@@ -125,7 +125,7 @@ export const quantize: EffectFn = (src, p, ctx) => {
   const out = createImg(w, h);
   const d = out.data;
   const lumOf = (c: RGB) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-  const palette = [...cachedMedianCut(src, Math.max(2, Math.round(p.colors)))].sort((a, b) => lumOf(a) - lumOf(b));
+  const palette = [...cachedMedianCut(ctx.guide ?? src, Math.max(2, Math.round(p.colors)))].sort((a, b) => lumOf(a) - lumOf(b));
   const low = lumOf(palette[0]),
     range = Math.max(30, lumOf(palette[palette.length - 1]) - low);
   const sheets = palette.map((c) => {

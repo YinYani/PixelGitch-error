@@ -1,0 +1,113 @@
+/* The glass: a thin fill over a light that follows the pointer. The border is thinner than the fill, so the light is brightest on the edge. */
+@property --mx {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --my {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --lit {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+/* The same list as SURFACES in liquidLight.ts, and the round of buttons without an own look. */
+.topbar,
+.panel,
+.toolbar,
+.gif-controls,
+.media-zoom,
+.dropzone,
+.effect,
+.category,
+.preset,
+.preset-btn,
+.gif-layer,
+.bg-history-restore,
+.btn:where(:not(.btn-accent, .btn-rainbow)) {
+  --light: radial-gradient(
+    circle var(--light-size, 90px) at var(--mx) var(--my),
+    color-mix(in srgb, var(--c-soft-pink) calc(var(--lit) * var(--light-power, 11%)), transparent),
+    color-mix(in srgb, var(--c-violet) calc(var(--lit) * var(--light-power, 11%) * 0.5), transparent) 45%,
+    transparent
+  );
+  background:
+    linear-gradient(var(--glass-fill) 0 0) padding-box,
+    var(--light) border-box;
+}
+.btn,
+.effect,
+.gif-layer,
+.dropzone,
+.bg-history-restore {
+  box-shadow: var(--glass-inset);
+  --light-size: 120px;
+  --light-power: 11%;
+}
+.topbar,
+.panel,
+.toolbar,
+.gif-controls,
+.media-zoom {
+  --light-size: 260px;
+  --light-power: 34%;
+}
+.topbar,
+.toolbar,
+.gif-controls,
+.media-zoom {
+  box-shadow: var(--glass-inset);
+}
+.category,
+.preset,
+.preset-btn {
+  --light-size: 150px;
+  --light-power: 11%;
+}
+@media (hover: hover) {
+  .topbar:hover,
+  .panel:hover,
+  .toolbar:hover,
+  .gif-controls:hover,
+  .media-zoom:hover,
+  .dropzone:hover,
+  .effect:hover,
+  .category:hover,
+  .preset:hover,
+  .preset-btn:hover,
+  .gif-layer:hover,
+  .bg-history-restore:hover,
+  .btn:hover:not(:disabled) {
+    --lit: 1;
+  }
+}
+
+.tabs-bar .btn,
+.effect-lock:not(.is-locked) {
+  box-shadow: none;
+}
+
+/* The light behind all glass. */
+.app::before,
+.app::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  width: 95vmax;
+  height: 95vmax;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.app::before {
+  top: -48vmax;
+  left: -38vmax;
+  background: var(--flow-violet);
+}
+.app::after {
+  right: -42vmax;
+  bottom: -52vmax;
+  background: var(--flow-pink);
+}

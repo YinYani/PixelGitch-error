@@ -25,6 +25,10 @@ import { CompareView } from './CompareView';
 import { durationText, MoviePanel, type MovieChoice } from './MoviePanel';
 import { ResultActions, useWork, WorkStatus } from './shared';
 import { useEffectMs } from './useEffectMs';
+import { Button } from '../Button';
+import { Tabs } from '../Tabs';
+import { Section } from '../Panel';
+import { Toggle } from '../Toggle';
 
 const LABELS: Record<EnhanceStep, TextKey> = {
   jpeg: 'Remove JPG squares',
@@ -223,24 +227,20 @@ export function EnhanceTab({ source }: { source: SourceImage | null }) {
     <>
       {/* A long run must not be lost by touching a slider. */}
       <fieldset className="media-lock" disabled={moving}>
-        <section className="panel-section media-controls">
-          <h2>{t('Make it bigger')}</h2>
-          <div className="media-formats" role="group" aria-label={t('Make it bigger')}>
-            {([1, 2, 4, 8] as UpscaleFactor[]).map((f) => (
-              <button
-                key={f}
-                type="button"
-                data-upscale={f}
-                disabled={tooBig(f)}
-                title={tooBig(f) ? t('The result would be too big') : undefined}
-                className={`btn btn-small${s.upscale === f ? ' is-active' : ''}`}
-                aria-pressed={s.upscale === f}
-                onClick={() => put({ upscale: f })}
-              >
-                {f === 1 ? t('No') : `${f}×`}
-              </button>
-            ))}
-          </div>
+        <Section title={t('Make it bigger')} className="media-controls">
+          <Tabs
+            look="chips"
+            label={t('Make it bigger')}
+            data="upscale"
+            value={s.upscale}
+            items={([1, 2, 4, 8] as UpscaleFactor[]).map((f) => ({
+              id: f,
+              label: f === 1 ? t('No') : `${f}×`,
+              disabled: tooBig(f),
+              title: tooBig(f) ? t('The result would be too big') : undefined,
+            }))}
+            onChange={(upscale) => put({ upscale })}
+          />
           {source && s.upscale > 1 && (
             <p className="hint">
               {source.width * s.upscale}×{source.height * s.upscale}
@@ -261,10 +261,9 @@ export function EnhanceTab({ source }: { source: SourceImage | null }) {
           />
           {ENHANCE_STEPS.map((k) => (
             <div key={k} className="media-step" data-step={k}>
-              <label className="check">
-                <input type="checkbox" checked={s.on[k]} onChange={(e) => put({ on: { ...s.on, [k]: e.target.checked } })} />
+              <Toggle checked={s.on[k]} onChange={(e) => put({ on: { ...s.on, [k]: e.target.checked } })}>
                 {t(LABELS[k])}
-              </label>
+              </Toggle>
               {s.on[k] && (
                 <Slider
                   label={t('Strength')}
@@ -276,16 +275,11 @@ export function EnhanceTab({ source }: { source: SourceImage | null }) {
               )}
             </div>
           ))}
-          <button
-            type="button"
-            className="btn btn-small media-reset"
-            onClick={() => useMedia.getState().set({ enhance: defaultEnhance(), ai: null })}
-          >
+          <Button small className="media-reset" onClick={() => useMedia.getState().set({ enhance: defaultEnhance(), ai: null })}>
             {t('Reset')}
-          </button>
-        </section>
-        <section className="panel-section media-ai">
-          <h2>{t('Artificial intelligence')}</h2>
+          </Button>
+        </Section>
+        <Section title={t('Artificial intelligence')} className="media-ai">
           {[null, ...AI_MODELS].map((m) => (
             <label key={m?.id ?? 'none'} className="check media-model" data-model={m?.id ?? 'none'}>
               <input
@@ -306,18 +300,13 @@ export function EnhanceTab({ source }: { source: SourceImage | null }) {
                 {t('Works on your device. A big picture may take several minutes.')}
                 {s.upscale === 8 && ` ${t('AI enlarges 4 times, the rest is ordinary enlarging.')}`}
               </p>
-              <button
-                type="button"
-                className="btn btn-accent media-ai-run"
-                disabled={!source || !!state.work || aiReady}
-                onClick={() => improve(true)}
-              >
+              <Button look="accent" className="media-ai-run" disabled={!source || !!state.work || aiReady} onClick={() => improve(true)}>
                 {t(aiReady ? 'AI is done' : 'Start AI')}
-              </button>
+              </Button>
             </>
           )}
           {!panel && <WorkStatus state={state} />}
-        </section>
+        </Section>
       </fieldset>
       {source?.animated && movement === null && (
         <p className="media-warning">{t('This browser cannot take the animation apart: only the first frame will be saved.')}</p>

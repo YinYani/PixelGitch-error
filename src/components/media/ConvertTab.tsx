@@ -21,6 +21,10 @@ import { Slider } from '../Slider';
 import { CompareView } from './CompareView';
 import { formatBytes, NumberField, ResultActions, useWork, WorkStatus } from './shared';
 import { STAGE_LABELS } from './stages';
+import { Button } from '../Button';
+import { Tabs } from '../Tabs';
+import { Section } from '../Panel';
+import { Toggle } from '../Toggle';
 
 const FORMAT_NAMES: Record<TargetFormat, string> = { png: 'PNG', jpeg: 'JPG', webp: 'WebP', avif: 'AVIF', tiff: 'TIFF', gif: 'GIF' };
 const MODES: { id: ConvertMode; label: TextKey }[] = [
@@ -95,39 +99,25 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
 
   return (
     <>
-      <section className="panel-section media-controls">
-        <h2>{t('New format')}</h2>
-        <div className="media-formats" role="group" aria-label={t('New format')}>
-          {TARGETS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              data-format={f}
-              className={`btn btn-small${s.format === f ? ' is-active' : ''}`}
-              aria-pressed={s.format === f}
-              onClick={() => put({ format: f })}
-            >
-              {FORMAT_NAMES[f]}
-            </button>
-          ))}
-        </div>
+      <Section title={t('New format')} className="media-controls">
+        <Tabs
+          look="chips"
+          label={t('New format')}
+          data="format"
+          value={s.format}
+          items={TARGETS.map((f) => ({ id: f, label: FORMAT_NAMES[f] }))}
+          onChange={(format) => put({ format })}
+        />
         {hasQuality(s.format) && (
           <>
-            <div className="media-formats" role="group" aria-label={t('Quality')}>
-              {MODES.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  data-mode={m.id}
-                  disabled={m.id === 'lossless' && !canBeLossless(s.format)}
-                  className={`btn btn-small${s.mode === m.id ? ' is-active' : ''}`}
-                  aria-pressed={s.mode === m.id}
-                  onClick={() => put({ mode: m.id })}
-                >
-                  {t(m.label)}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              look="chips"
+              label={t('Quality')}
+              data="mode"
+              value={s.mode}
+              items={MODES.map((m) => ({ id: m.id, label: t(m.label), disabled: m.id === 'lossless' && !canBeLossless(s.format) }))}
+              onChange={(mode) => put({ mode })}
+            />
             {s.mode !== 'lossless' && (
               <Slider label={t('Quality')} value={s.quality} min={1} max={100} onChange={(quality) => put({ quality })} />
             )}
@@ -148,10 +138,9 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
           </div>
         )}
         {moves && (
-          <label className="check">
-            <input type="checkbox" checked={s.animate} onChange={(e) => put({ animate: e.target.checked })} />
+          <Toggle checked={s.animate} onChange={(e) => put({ animate: e.target.checked })}>
             {t('Keep the movement')}
-          </label>
+          </Toggle>
         )}
         {source?.animated && !moves && (
           <p className="media-warning" data-testid="movement-warning">
@@ -162,9 +151,9 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
             )}
           </p>
         )}
-        <button type="button" className="btn btn-accent media-run" disabled={!source || !!state.work} onClick={run}>
+        <Button look="accent" className="media-run" disabled={!source || !!state.work} onClick={run}>
           {t('Convert')}
-        </button>
+        </Button>
         <WorkStatus state={state} />
         <details className="advanced">
           <summary>{t('Advanced')}</summary>
@@ -186,26 +175,23 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
           />
           <div className="media-formats" role="group" aria-label={t('Picture size')}>
             {[100, 75, 50, 25].map((p) => (
-              <button
+              <Button
                 key={p}
-                type="button"
-                className="btn btn-small"
+                small
                 disabled={!source}
                 onClick={() => put({ width: p === 100 ? 0 : Math.max(1, Math.round((source!.width * p) / 100)), height: 0 })}
               >
                 {p}%
-              </button>
+              </Button>
             ))}
           </div>
-          <label className="check">
-            <input type="checkbox" checked={s.keepAspect} onChange={(e) => put({ keepAspect: e.target.checked })} />
+          <Toggle checked={s.keepAspect} onChange={(e) => put({ keepAspect: e.target.checked })}>
             {t('Keep the proportions')}
-          </label>
+          </Toggle>
           {source?.alpha && s.format !== 'jpeg' && (
-            <label className="check">
-              <input type="checkbox" checked={s.keepAlpha} onChange={(e) => put({ keepAlpha: e.target.checked })} />
+            <Toggle checked={s.keepAlpha} onChange={(e) => put({ keepAlpha: e.target.checked })}>
               {t('Keep transparency')}
-            </label>
+            </Toggle>
           )}
           {matters.level && (
             <NumberField
@@ -232,25 +218,23 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
             </label>
           )}
           {CAN_EXIF.includes(s.format) && (
-            <label className="check" title={hasExif === false ? t('This picture has no camera data.') : undefined}>
-              <input
-                type="checkbox"
-                checked={s.metadata}
-                disabled={hasExif === false}
-                onChange={(e) => put({ metadata: e.target.checked })}
-              />
+            <Toggle
+              title={hasExif === false ? t('This picture has no camera data.') : undefined}
+              checked={s.metadata}
+              disabled={hasExif === false}
+              onChange={(e) => put({ metadata: e.target.checked })}
+            >
               {t('Keep camera data (place, date)')}
-            </label>
+            </Toggle>
           )}
           {CAN_DPI.includes(s.format) && (
             <NumberField label="DPI" value={s.dpi} min={1} max={2400} blank={t('Do not write')} onChange={(dpi) => put({ dpi })} />
           )}
         </details>
-      </section>
+      </Section>
       {result && source && (
         <>
-          <section
-            className="panel-section"
+          <Section
             data-testid="convert-report"
             data-db={result.quality ?? 'none'}
             data-size={result.blob.size}
@@ -312,7 +296,7 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
                 {t(NOTES[n])}
               </p>
             ))}
-          </section>
+          </Section>
           <ResultActions image={result.image} use="Use this picture" />
         </>
       )}

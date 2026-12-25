@@ -23,6 +23,8 @@ export interface Ctx {
   h?: number;
   /** Optional user-edited Hybrid Distortion curves (multipliers as a function of h). */
   curves?: import('../engine/curves').HybridCurves;
+  /** The same stage of the picture at preview size, for choices that must not depend on the size. */
+  guide?: Img;
 }
 
 export type Params = Record<string, number>;

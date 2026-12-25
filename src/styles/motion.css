@@ -1,0 +1,190 @@
+/* Movement: transform and opacity. Every surface has its own share of the five kinds below. */
+@keyframes rainbow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes glow-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes focus-in {
+  from {
+    outline-color: transparent;
+    outline-offset: 6px;
+  }
+}
+:focus-visible {
+  animation: focus-in var(--t-focus) var(--ease);
+}
+.effect,
+.advanced[open] > :not(summary),
+.background-studio > .panel,
+.gif-studio > .panel,
+.media-studio > .panel {
+  animation: rise var(--t-panel) var(--ease);
+}
+.btn-accent[aria-busy='true'] {
+  animation: glow-pulse var(--t-pulse) ease-in-out infinite;
+}
+
+/* 1. Liquid Flow: the light behind the glass drifts, a thin reflection runs along the header. */
+@keyframes flow-violet {
+  to {
+    transform: translate(30vw, 22vh) scale(1.15);
+  }
+}
+@keyframes flow-pink {
+  to {
+    transform: translate(-34vw, -20vh) scale(1.1);
+  }
+}
+@keyframes flow-edge {
+  to {
+    transform: translateX(186%);
+  }
+}
+.app::before {
+  animation: flow-violet var(--t-flow) var(--ease-wave) infinite alternate;
+}
+.app::after {
+  animation: flow-pink calc(var(--t-flow) * 1.1) var(--ease-wave) infinite alternate;
+}
+.topbar::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 35%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-soft-pink), var(--c-violet), transparent);
+  pointer-events: none;
+  animation: flow-edge calc(var(--t-flow) * 0.8) var(--ease-wave) infinite alternate;
+}
+/* Nothing moves under a drawer: its blur is worked out once. */
+.app:has(.panel-overlay.is-visible)::before,
+.app:has(.panel-overlay.is-visible)::after {
+  animation-play-state: paused;
+}
+
+/* 2. Ambient Breathing: what is chosen glows a little more and a little less. */
+@keyframes breathe {
+  from {
+    opacity: 0.35;
+  }
+}
+.btn-accent::after,
+.tabs-mark::after,
+.effect.is-on:not(.is-holo)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.btn-accent::after,
+.tabs-mark::after {
+  background: linear-gradient(color-mix(in srgb, var(--c-white) 24%, transparent), transparent 60%);
+}
+.effect.is-on:not(.is-holo)::before {
+  box-shadow: inset 0 0 26px color-mix(in srgb, var(--c-violet) 26%, transparent);
+}
+.btn-accent:enabled::after,
+.effect.is-on:not(.is-holo)::before {
+  animation: breathe var(--t-breathe) var(--ease-wave) infinite alternate;
+}
+.tabs-mark::after,
+.category.is-active::before,
+.preset.is-active::before,
+.preset-btn.is-active::before {
+  animation: breathe calc(var(--t-breathe) * 1.2) var(--ease-wave) infinite alternate;
+}
+
+/* 3. Light Sweep: one streak when the main action is approached or something is chosen. Without the state it is back at once, unseen. */
+.btn-accent::before,
+.category::after,
+.preset::after,
+.preset-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--streak);
+  pointer-events: none;
+  transform: translateX(-101%);
+}
+.btn-accent:hover:enabled::before,
+.category.is-active::after,
+.preset.is-active::after,
+.preset-btn.is-active::after {
+  transform: translateX(101%);
+  transition: transform var(--t-sweep) var(--ease-wave);
+}
+/* The card cannot cut off its content (the hint of the lock), so here the streak moves inside its own layer. */
+.effect:not(.is-holo)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--streak) 150% 0 / 300% 100% no-repeat;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.effect.is-on:not(.is-holo)::after {
+  background-position: -50% 0;
+  transition: background-position var(--t-sweep) var(--ease-wave);
+}
+
+/* 4. Floating: only what is not dragged or aimed at closely. */
+@keyframes float {
+  from {
+    transform: translateY(var(--lift));
+  }
+  to {
+    transform: translateY(calc(var(--lift) * -1));
+  }
+}
+.empty,
+.past-pictures .is-current,
+.gif-layer.is-selected {
+  --lift: 1px;
+  animation: float var(--t-float) var(--ease-wave) infinite alternate;
+}
+.empty {
+  --lift: 4px;
+}
+
+/* 5. Reactive Refraction is the light in glass.css. */
+
+/* Out of sight nothing moves (set by liquidLight.ts). */
+[data-away],
+[data-away]::before,
+[data-away]::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::picker(select),
+  select::picker-icon {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+  /* The glass keeps a still light on its upper edge, and no streaks pass. */
+  .btn-accent::before,
+  .category::after,
+  .preset::after,
+  .preset-btn::after,
+  .effect:not(.is-holo)::after {
+    display: none;
+  }
+}

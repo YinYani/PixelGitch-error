@@ -6,6 +6,7 @@ import { makeFile, uniqueNames, type SaveKind } from '../media/saveSet';
 import { LIMIT, usePictures } from '../store/pictures';
 import { useUi } from '../store/ui';
 import { forgetWork, shareWork } from '../store/works';
+import { Button } from './Button';
 
 const SAVE_ALL: Record<SaveKind, TextKey> = {
   editor: 'Save all pictures (ZIP)',
@@ -78,9 +79,9 @@ export function PastPictures({ onPick, kind }: { onPick: (file: File) => void; k
         <h3>
           {t('My pictures')} {list.length}/{LIMIT}
         </h3>
-        <button
-          type="button"
-          className="btn btn-small past-clear"
+        <Button
+          small
+          className="past-clear"
           aria-label={`${t('Clear')}: ${t('My pictures')}`}
           onClick={() => {
             if (!window.confirm(t('Remove all pictures and their settings?'))) return;
@@ -89,7 +90,7 @@ export function PastPictures({ onPick, kind }: { onPick: (file: File) => void; k
           }}
         >
           {t('Clear')}
-        </button>
+        </Button>
       </div>
       {kind && <p className="hint">{t('Every picture keeps its own settings. Press one to open it.')}</p>}
       <ul>
@@ -133,18 +134,18 @@ export function PastPictures({ onPick, kind }: { onPick: (file: File) => void; k
       </ul>
       {kind && list.length > 1 && (
         <div className="past-actions">
-          <button type="button" className="btn btn-small past-save-all" disabled={busy} onClick={() => void save(list.map((p) => p.id))}>
+          <Button small className="past-save-all" disabled={busy} onClick={() => void save(list.map((p) => p.id))}>
             {t(SAVE_ALL[kind])}
-          </button>
+          </Button>
           {open && (
-            <button
-              type="button"
-              className="btn btn-small past-share"
+            <Button
+              small
+              className="past-share"
               disabled={busy}
               onClick={() => window.confirm(t('Give the settings of the open picture to all the others?')) && shareWork()}
             >
               {t('Same settings for all')}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -154,9 +155,9 @@ export function PastPictures({ onPick, kind }: { onPick: (file: File) => void; k
             {t('Saving')} {saving.at}/{saving.of}
           </span>
           <progress max={1} value={(saving.at - 1 + saving.share) / saving.of} />
-          <button type="button" className="btn btn-small past-stop" onClick={() => work.current?.abort()}>
+          <Button small className="past-stop" onClick={() => work.current?.abort()}>
             {t('Cancel')}
-          </button>
+          </Button>
         </div>
       )}
       {saving?.status === 'done' && (

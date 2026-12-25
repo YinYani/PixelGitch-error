@@ -21,6 +21,9 @@ import { useGif } from '../../store/gif';
 import { useUi } from '../../store/ui';
 import { ParamControl } from '../ParamControl';
 import { layerLabel, troubleText } from './texts';
+import { Button } from '../Button';
+import { Section } from '../Panel';
+import { Toggle } from '../Toggle';
 
 const CONTROL_LABELS: Record<ControlKey, TextKey> = {
   speed: 'Speed',
@@ -136,23 +139,21 @@ export function LayerSettings({ checks, layers, count }: { checks: LayerCheck[];
   );
 
   return (
-    <section className="panel-section gif-settings" data-testid="gif-layer-settings">
-      <h2>{t(layerLabel(layer))}</h2>
+    <Section title={t(layerLabel(layer))} className="gif-settings" data-testid="gif-layer-settings">
       {check && <p className="error">{troubleText(t, check)}</p>}
       {speed < layer.speed && (
         <p className="hint gif-slowed">
           {t('Too few frames for this speed. Speed used now:')} {speed} ({count})
         </p>
       )}
-      <button type="button" className="btn btn-small gif-defaults" onClick={reset}>
+      <Button small className="gif-defaults" onClick={reset}>
         {t('Reset this effect')}
-      </button>
+      </Button>
       {MAIN_CONTROLS.map(control)}
       {layer.kind === 'background' && (transparent || layer.under) && (
-        <label className="check gif-under">
-          <input type="checkbox" checked={layer.under} onChange={(e) => setUnder(e.target.checked)} />
+        <Toggle className="gif-under" checked={layer.under} onChange={(e) => setUnder(e.target.checked)}>
           {t('Behind the picture')}
-        </label>
+        </Toggle>
       )}
       <details className="advanced">
         <summary>{t('Advanced')}</summary>
@@ -175,14 +176,13 @@ export function LayerSettings({ checks, layers, count }: { checks: LayerCheck[];
           />
         )}
         {transparent && canClip(layer) && (
-          <label className="check gif-clip">
-            <input type="checkbox" checked={layer.clip} onChange={(e) => change({ clip: e.target.checked })} />
+          <Toggle className="gif-clip" checked={layer.clip} onChange={(e) => change({ clip: e.target.checked })}>
             {t('Only on the picture itself')}
-          </label>
+          </Toggle>
         )}
         <h3>{t('Effect parameters')}</h3>
         {paramDefs(layer).map(param)}
       </details>
-    </section>
+    </Section>
   );
 }

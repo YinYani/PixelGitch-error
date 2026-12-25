@@ -11,6 +11,7 @@ import { errorText, stillReason } from './texts';
 import { Timeline } from './Timeline';
 import type { FrameOf } from './useGifPreview';
 import type { Reading } from './useGifSource';
+import { Button } from '../Button';
 
 export function Player({
   source,
@@ -119,12 +120,12 @@ export function Player({
         )}
       </div>
       <div className="gif-controls">
-        <button type="button" className="btn btn-small gif-play" disabled={!hasFrames || !!reason} onClick={() => setPlaying(!playing)}>
+        <Button small className="gif-play" disabled={!hasFrames || !!reason} onClick={() => setPlaying(!playing)}>
           {t(playing ? 'Pause' : 'Play')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-small gif-restart"
+        </Button>
+        <Button
+          small
+          className="gif-restart"
           disabled={!hasFrames || !!reason}
           onClick={() => {
             setPosition(first);
@@ -132,25 +133,25 @@ export function Player({
           }}
         >
           {t('Restart')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-small gif-prev"
+        </Button>
+        <Button
+          small
+          className="gif-prev"
           disabled={!hasFrames || preview.moves !== true}
           aria-label={t('Previous frame')}
           onClick={() => step(-1)}
         >
           ‹
-        </button>
-        <button
-          type="button"
-          className="btn btn-small gif-next"
+        </Button>
+        <Button
+          small
+          className="gif-next"
           disabled={!hasFrames || preview.moves !== true}
           aria-label={t('Next frame')}
           onClick={() => step(1)}
         >
           ›
-        </button>
+        </Button>
         <Timeline index={index} count={count} disabled={!hasFrames || preview.moves !== true} onSeek={seek} />
         <span className="gif-counter" data-testid="gif-counter">
           {index - first + 1} / {end - first}

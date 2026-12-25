@@ -1,5 +1,6 @@
 import { useT } from '../i18n';
 import { useUi } from '../store/ui';
+import { Tabs } from './Tabs';
 
 /** Switches the Backgrounds tab between the fractal generator and the pixel styles. */
 export function BackgroundTabs() {
@@ -7,23 +8,15 @@ export function BackgroundTabs() {
   const tab = useUi((s) => s.backgroundTab);
   const set = useUi((s) => s.set);
   return (
-    <div className="bg-tabs" role="group" aria-label={t('Background generator')}>
-      <button
-        type="button"
-        className={`btn btn-small bg-tab-fractals${tab === 'fractals' ? ' is-active' : ''}`}
-        aria-pressed={tab === 'fractals'}
-        onClick={() => set({ backgroundTab: 'fractals' })}
-      >
-        {t('Fractals')}
-      </button>
-      <button
-        type="button"
-        className={`btn btn-small bg-tab-styles${tab === 'styles' ? ' is-active' : ''}`}
-        aria-pressed={tab === 'styles'}
-        onClick={() => set({ backgroundTab: 'styles' })}
-      >
-        {t('Pixel styles')}
-      </button>
-    </div>
+    <Tabs
+      className="bg-tabs"
+      label={t('Background generator')}
+      value={tab}
+      items={[
+        { id: 'fractals', label: t('Fractals'), className: 'bg-tab-fractals' },
+        { id: 'styles', label: t('Pixel styles'), className: 'bg-tab-styles' },
+      ]}
+      onChange={(backgroundTab) => set({ backgroundTab })}
+    />
   );
 }

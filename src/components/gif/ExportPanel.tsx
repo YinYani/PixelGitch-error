@@ -13,6 +13,9 @@ import { NumberInput } from '../NumberInput';
 import { Slider } from '../Slider';
 import { errorText, layerLabel, stillReason, TROUBLES } from './texts';
 import type { Reading } from './useGifSource';
+import { Button } from '../Button';
+import { Section } from '../Panel';
+import { Toggle } from '../Toggle';
 
 type ExportState =
   | { status: 'idle' }
@@ -90,25 +93,25 @@ export function ExportPanel({
 
   const reason = source && reading !== 'reading' ? stillReason(preview, layers) : null;
   return (
-    <section className="panel-section gif-export">
+    <Section className="gif-export">
       {reason && (
         <p className="media-warning gif-warning">
           {t('This GIF will stand still.')} {t(reason)}
         </p>
       )}
       <div className="gif-export-actions">
-        <button
-          type="button"
-          className="btn btn-accent gif-render"
+        <Button
+          look="accent"
+          className="gif-render"
           disabled={!source || reading === 'reading' || state.status === 'busy'}
           onClick={() => void run()}
         >
           {t('Download GIF')}
-        </button>
+        </Button>
         {state.status === 'busy' && (
-          <button type="button" className="btn gif-cancel" onClick={() => poolRef.current?.close()}>
+          <Button className="gif-cancel" onClick={() => poolRef.current?.close()}>
             {t('Cancel')}
-          </button>
+          </Button>
         )}
       </div>
       {state.status === 'busy' && <progress className="gif-progress" max={1} value={state.progress} />}
@@ -165,26 +168,20 @@ export function ExportPanel({
           </p>
         )}
         <Slider label={t('Quality')} value={settings.quality} min={1} max={100} onChange={(quality) => set({ quality })} />
-        <label className="check">
-          <input type="checkbox" checked={settings.loop} onChange={(e) => set({ loop: e.target.checked })} />
+        <Toggle checked={settings.loop} onChange={(e) => set({ loop: e.target.checked })}>
           {t('Loop')}
-        </label>
+        </Toggle>
         {settings.loop && number('Loop count (0 = forever)', settings.loopCount, GIF_LIMITS.loopCount, (loopCount) => set({ loopCount }))}
         {canFill && (
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={settings.matte !== null}
-              onChange={(e) => set({ matte: e.target.checked ? '#0b0a0f' : null })}
-            />
+          <Toggle checked={settings.matte !== null} onChange={(e) => set({ matte: e.target.checked ? '#0b0a0f' : null })}>
             {t('Fill empty areas with a colour')}
-          </label>
+          </Toggle>
         )}
         {canFill && settings.matte !== null && (
           <input type="color" value={settings.matte} aria-label={t('Fill colour')} onChange={(e) => set({ matte: e.target.value })} />
         )}
         {number('Picture number', settings.seed, { min: 0, max: 2147483647 }, (seed) => set({ seed }))}
       </details>
-    </section>
+    </Section>
   );
 }

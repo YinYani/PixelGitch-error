@@ -5,9 +5,11 @@ import { useEditor } from '../store/editor';
 import { useUi } from '../store/ui';
 import { CurveGraph } from './CurveEditor';
 import { Slider } from './Slider';
+import { Button } from './Button';
+import { Section } from './Panel';
 
 /** The only effect that listens to Hybrid Distortion. */
-const HYBRID_EFFECT = 'hybridEngine';
+export const HYBRID_EFFECT = 'hybridEngine';
 const HYBRID_DEFAULT = 50;
 
 /** Adds a point in the widest gap, at the height the curve has there. */
@@ -43,15 +45,15 @@ function CurveEditor() {
         </select>
         <CurveGraph points={points} onChange={(next) => setCurve(key, next)} />
         <div className="curve-actions">
-          <button type="button" className="btn btn-small curve-add" disabled={full} onClick={() => setCurve(key, withNewPoint(points))}>
+          <Button small className="curve-add" disabled={full} onClick={() => setCurve(key, withNewPoint(points))}>
             {t('Add point')}
-          </button>
-          <button type="button" className="btn btn-small curve-reset" onClick={() => resetCurve(key)}>
+          </Button>
+          <Button small className="curve-reset" onClick={() => resetCurve(key)}>
             {t('Restore curve')}
-          </button>
-          <button type="button" className="btn btn-small curves-reset" onClick={resetCurves}>
+          </Button>
+          <Button small className="curves-reset" onClick={resetCurves}>
             {t('Restore all curves')}
-          </button>
+          </Button>
         </div>
         <p className="hint">
           {t(
@@ -74,12 +76,12 @@ export function HybridControl() {
     useUi.getState().set({ category: 'hybrid' });
   };
   return (
-    <section className="panel-section hybrid-control">
+    <Section className={`hybrid-control${active ? ' is-on' : ''}`}>
       <div className="section-head">
         <h2>{t('Hybrid Distortion')}</h2>
-        <button type="button" className="btn btn-small" onClick={reset} title={resetLabel} aria-label={resetLabel}>
+        <Button small onClick={reset} title={resetLabel} aria-label={resetLabel}>
           ↺
-        </button>
+        </Button>
       </div>
       <Slider
         label={t('Hybrid Distortion')}
@@ -100,11 +102,11 @@ export function HybridControl() {
       ) : (
         <>
           <p className="hint">{t('Works only with “Pixel Hybrid Engine”.')}</p>
-          <button type="button" className="btn btn-small hybrid-on" onClick={turnOn}>
+          <Button small className="hybrid-on" onClick={turnOn}>
             {t('Turn it on')}
-          </button>
+          </Button>
         </>
       )}
-    </section>
+    </Section>
   );
 }

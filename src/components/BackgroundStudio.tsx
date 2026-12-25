@@ -11,6 +11,9 @@ import { NumberInput } from './NumberInput';
 import { drawOverlay, OverlayControl, OverlayLayer } from './PictureOverlay';
 import { Slider } from './Slider';
 import { useZoom } from './useZoom';
+import { Button } from './Button';
+import { Section } from './Panel';
+import { Toggle } from './Toggle';
 
 const PREVIEW_MAX_SIDE = 1000;
 const HISTORY_DEBOUNCE_MS = 450;
@@ -195,14 +198,12 @@ export function BackgroundStudio() {
     <main className="background-studio" data-testid="background-studio">
       <aside className="panel bg-panel">
         <BackgroundTabs />
-        <section className="panel-section">
-          <h2>{t('Background generator')}</h2>
+        <Section title={t('Background generator')}>
           <p className="hint">{t('Generate abstract Pixel Hybrid backgrounds without a source image.')}</p>
-        </section>
+        </Section>
         <OverlayControl />
 
-        <section className="panel-section">
-          <h2>{t('Background presets')}</h2>
+        <Section title={t('Background presets')}>
           <div className="presets hybrid-presets">
             {BACKGROUND_PRESETS.map((p) => (
               <button key={p.name} type="button" className="preset-btn bg-preset" onClick={() => applyPreset(p.name)}>
@@ -210,10 +211,9 @@ export function BackgroundStudio() {
               </button>
             ))}
           </div>
-        </section>
+        </Section>
 
-        <section className="panel-section">
-          <h2>{t('Style')}</h2>
+        <Section title={t('Style')}>
           <select
             className="bg-style"
             aria-label={t('Style')}
@@ -226,16 +226,16 @@ export function BackgroundStudio() {
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className="btn btn-accent bg-randomize"
+          <Button
+            look="rainbow"
+            className="bg-randomize"
             data-testid="bg-randomize"
             onClick={() => randomizeBackground()}
             aria-label={t('Randomize background')}
             title={t('Pick a new composition, style, seed, density, color shift, grain and tiling')}
           >
             {t(lang === 'ru' ? 'Randomize background' : 'Randomize')}
-          </button>
+          </Button>
           <Slider
             label={t('Density')}
             value={params.density}
@@ -266,10 +266,9 @@ export function BackgroundStudio() {
             resetLabel={t('Reset parameter')}
             onChange={(v) => setParams({ grain: v })}
           />
-          <label className="check bg-seamless">
-            <input type="checkbox" checked={params.seamless} onChange={(e) => setParams({ seamless: e.target.checked })} />
+          <Toggle className="bg-seamless" checked={params.seamless} onChange={(e) => setParams({ seamless: e.target.checked })}>
             {t('Seamless tiles')}
-          </label>
+          </Toggle>
           <label className="seed bg-seed">
             <span>{t('Background seed')}</span>
             <NumberInput
@@ -286,10 +285,9 @@ export function BackgroundStudio() {
               'Backgrounds are computed from the seed, no source image needed: another seed gives another composition. Seamless tiles use periodic fields, so the edges match.',
             )}
           </p>
-        </section>
+        </Section>
 
-        <section className="panel-section">
-          <h2>{t('Export background')}</h2>
+        <Section title={t('Export background')}>
           <div className="bg-export-row">
             <label className="bg-field">
               <span>{t('Resolution')}</span>
@@ -324,28 +322,28 @@ export function BackgroundStudio() {
               </select>
             </label>
             {format !== 'png' && <Slider label={t('Quality')} value={quality} min={10} max={100} onChange={setQuality} />}
-            <button type="button" className="btn btn-accent bg-export" onClick={onExport} disabled={exporting}>
+            <Button look="accent" className="bg-export" onClick={onExport} disabled={exporting}>
               {t(exporting ? 'Exporting…' : 'Export background')}
-            </button>
+            </Button>
             <span className={`bg-status${rendering ? ' is-busy' : ''}`} aria-live="polite">
               {rendering ? t('Generating…') : rendererKind === 'worker' ? t('Worker + OffscreenCanvas') : t('Sync fallback')}
             </span>
           </div>
-        </section>
+        </Section>
 
-        <section className="panel-section bg-history" aria-label={t('Background history')}>
+        <Section className="bg-history" aria-label={t('Background history')}>
           <div className="section-head">
             <h2>{t('Background history')}</h2>
-            <button
-              type="button"
-              className="btn btn-small bg-history-clear"
+            <Button
+              small
+              className="bg-history-clear"
               onClick={onClearHistory}
               disabled={history.length === 0}
               aria-label={t('Clear background history')}
               title={t('Clear background history')}
             >
               {t('Clear')}
-            </button>
+            </Button>
           </div>
           {history.length === 0 ? (
             <p className="hint">{t('No background history yet')}</p>
@@ -398,7 +396,7 @@ export function BackgroundStudio() {
               })}
             </ul>
           )}
-        </section>
+        </Section>
       </aside>
 
       <div ref={zoomRef} className={`bg-stage ${zoom.className}`}>

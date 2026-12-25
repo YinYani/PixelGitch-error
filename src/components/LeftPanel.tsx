@@ -6,7 +6,11 @@ import { useEditor } from '../store/editor';
 import { readPresetFile, serializePresetFile } from '../store/presetFile';
 import { HYBRID_PRESETS, PRESETS } from '../store/presets';
 import { useUi } from '../store/ui';
+import { Badge } from './Badge';
+import { Icon } from './Icon';
 import { UploadZone } from './UploadZone';
+import { Button } from './Button';
+import { Section } from './Panel';
 
 interface LeftPanelProps {
   className?: string;
@@ -48,8 +52,7 @@ export function LeftPanel({ className = '', onClose }: LeftPanelProps) {
   return (
     <aside className={`panel panel-left ${className}`}>
       <UploadZone save="editor" firstFrame />
-      <section className="panel-section">
-        <h2>{t('Effects')}</h2>
+      <Section title={t('Effects')}>
         <p className="hint">{t('Effects work one after another, from the first group to the last.')}</p>
         <nav className="categories">
           {CATEGORIES.map((c) => {
@@ -58,27 +61,27 @@ export function LeftPanel({ className = '', onClose }: LeftPanelProps) {
             return (
               <button
                 key={c.id}
+                type="button"
                 className={`category${category === c.id ? ' is-active' : ''}`}
+                aria-current={category === c.id}
                 onClick={() => {
                   setUi({ category: c.id });
                   onClose?.();
                 }}
               >
-                <span>{t(c.label)}</span>
-                <span className={`badge${on ? ' is-on' : ''}`}>
-                  {on}/{list.length}
-                </span>
+                <Icon name={c.id} />
+                <span className="category-name">{t(c.label)}</span>
+                <Badge on={on} of={list.length} />
               </button>
             );
           })}
         </nav>
-        <button type="button" className="btn gif-open" onClick={() => setUi({ mode: 'gif' })}>
+        <Button className="gif-open" onClick={() => setUi({ mode: 'gif' })}>
           {t('GIF Effects')}
-        </button>
-      </section>
+        </Button>
+      </Section>
       {PRESETS.length > 0 && (
-        <section className="panel-section">
-          <h2>{t('Presets')}</h2>
+        <Section title={t('Presets')}>
           <div className="presets">
             {PRESETS.map((p) => (
               <button
@@ -94,11 +97,10 @@ export function LeftPanel({ className = '', onClose }: LeftPanelProps) {
               </button>
             ))}
           </div>
-        </section>
+        </Section>
       )}
       {HYBRID_PRESETS.length > 0 && (
-        <section className="panel-section">
-          <h2>{t('Hybrid presets')}</h2>
+        <Section title={t('Hybrid presets')}>
           <div className="presets hybrid-presets">
             {HYBRID_PRESETS.map((p) => (
               <button
@@ -114,10 +116,9 @@ export function LeftPanel({ className = '', onClose }: LeftPanelProps) {
               </button>
             ))}
           </div>
-        </section>
+        </Section>
       )}
-      <section className="panel-section">
-        <h2>{t('My presets')}</h2>
+      <Section title={t('My presets')}>
         <div className="preset-save">
           <input
             type="text"
@@ -131,24 +132,23 @@ export function LeftPanel({ className = '', onClose }: LeftPanelProps) {
               if (e.key === 'Enter' && saveUserPreset(presetName)) setPresetName('');
             }}
           />
-          <button
-            type="button"
-            className="btn btn-small"
+          <Button
+            small
             disabled={!presetName.trim()}
             onClick={() => {
               if (saveUserPreset(presetName)) setPresetName('');
             }}
           >
             {t('Save')}
-          </button>
+          </Button>
         </div>
         <div className="preset-file-actions">
-          <button type="button" className="btn btn-small preset-import-btn" onClick={() => presetFileRef.current?.click()}>
+          <Button small className="preset-import-btn" onClick={() => presetFileRef.current?.click()}>
             {t('Presets from file')}
-          </button>
-          <button type="button" className="btn btn-small preset-export-btn" onClick={exportPresetsFile}>
+          </Button>
+          <Button small className="preset-export-btn" onClick={exportPresetsFile}>
             {t('Presets to file')}
-          </button>
+          </Button>
           <input
             ref={presetFileRef}
             type="file"
@@ -184,20 +184,20 @@ export function LeftPanel({ className = '', onClose }: LeftPanelProps) {
                 >
                   {p.name}
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-small preset-delete"
+                <Button
+                  small
+                  className="preset-delete"
                   title={t('Delete')}
                   aria-label={`${t('Delete')}: ${p.name}`}
                   onClick={() => deleteUserPreset(p.name)}
                 >
                   ×
-                </button>
+                </Button>
               </div>
             ))}
           </div>
         )}
-      </section>
+      </Section>
     </aside>
   );
 }
