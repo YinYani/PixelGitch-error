@@ -3,8 +3,6 @@ import type { Img } from '../effects/types';
 /** GIF89a encoder: median-cut palettes, optional ordered dithering, LZW, looping. */
 
 export interface GifOptions {
-  /** Delay of every frame in milliseconds (GIF stores centiseconds). */
-  delayMs: number;
   /** 0..100: palette size, per-frame palettes and dithering. */
   quality: number;
   loop: boolean;
@@ -14,7 +12,7 @@ export interface GifOptions {
   matte: [number, number, number] | null;
 }
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 
 const key15 = (r: number, g: number, b: number) => ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
 
@@ -83,10 +81,15 @@ function buildPalette(histogram: Uint32Array, sums: Float64Array, size: number):
   });
 }
 
-const createHistogram = () => ({ count: new Uint32Array(1 << 15), sums: new Float64Array(3 << 15) });
+interface Histogram {
+  count: Uint32Array<ArrayBuffer>;
+  sums: Float64Array<ArrayBuffer>;
+}
 
-function count(h: ReturnType<typeof createHistogram>, rgb: Uint8ClampedArray, clear: Uint8Array | null, step: number) {
-  for (let p = 0; p < rgb.length / 3; p += step) {
+const createHistogram = (): Histogram => ({ count: new Uint32Array(1 << 15), sums: new Float64Array(3 << 15) });
+
+function count(h: Histogram, rgb: Uint8ClampedArray, clear: Uint8Array | null) {
+  for (let p = 0; p < rgb.length / 3; p++) {
     if (clear?.[p]) continue;
     const r = rgb[p * 3];
     const g = rgb[p * 3 + 1];
@@ -231,32 +234,34 @@ function writePalette(out: Bytes, palette: RGB[]): void {
 }
 
 /** Frame delays in centiseconds whose running total follows the exact timing. */
-function frameDelays(count: number, delayMs: number): number[] {
+export function frameDelays(count: number, delayMs: number): number[] {
   return Array.from({ length: count }, (_, i) => Math.max(2, Math.round(((i + 1) * delayMs) / 10) - Math.round((i * delayMs) / 10)));
 }
 
-export function encodeGif(
-  frames: readonly Img[],
-  options: GifOptions,
-  onFrame: (done: number) => void = () => {},
-): Uint8Array<ArrayBuffer> {
-  if (!frames.length) throw new Error('No frames to encode');
-  const { width, height } = frames[0];
-  const colors = Math.max(16, Math.min(255, Math.round(32 + (options.quality / 100) * 223)));
-  const local = options.quality >= 50;
-  const dither = options.quality >= 60 ? 12 : 0;
+const paletteSize = (quality: number) => Math.max(16, Math.min(255, Math.round(32 + (quality / 100) * 223)));
 
-  let shared: { palette: RGB[]; lookup: Int16Array } | null = null;
-  if (!local) {
-    const h = createHistogram();
-    const step = Math.max(1, Math.round(frames.length / 4));
-    for (const frame of frames) {
-      const { rgb, clear } = prepare(frame, options.matte);
-      count(h, rgb, clear, step);
-    }
-    shared = { palette: buildPalette(h.count, h.sums, colors), lookup: new Int16Array(1 << 15).fill(-1) };
+/** From this quality on every frame has a palette of its own. */
+export const hasOwnPalettes = (o: Pick<GifOptions, 'quality'>) => o.quality >= 50;
+
+/** Colours of one frame, collected for a palette shared by all of them. */
+export function frameColors(img: Img, matte: GifOptions['matte']): Histogram {
+  const h = createHistogram();
+  const { rgb, clear } = prepare(img, matte);
+  count(h, rgb, clear);
+  return h;
+}
+
+export function sharedPalette(parts: readonly Histogram[], quality: number): RGB[] {
+  const all = createHistogram();
+  for (const h of parts) {
+    for (let i = 0; i < all.count.length; i++) all.count[i] += h.count[i];
+    for (let i = 0; i < all.sums.length; i++) all.sums[i] += h.sums[i];
   }
+  return buildPalette(all.count, all.sums, paletteSize(quality));
+}
 
+/** Everything before the first frame. */
+export function gifHeader(width: number, height: number, options: Pick<GifOptions, 'loop' | 'loopCount'>): Uint8Array<ArrayBuffer> {
   const out = new Bytes();
   out.ascii('GIF89a');
   out.u16(width);
@@ -269,31 +274,48 @@ export function encodeGif(
     out.u16(Math.max(0, Math.min(65535, Math.round(options.loopCount))));
     out.push(0);
   }
-  const delays = frameDelays(frames.length, options.delayMs);
-  frames.forEach((frame, index) => {
-    if (frame.width !== width || frame.height !== height) throw new Error('Frame size mismatch');
-    const { rgb, clear } = prepare(frame, options.matte);
-    let table = shared;
-    if (!table) {
-      const h = createHistogram();
-      count(h, rgb, clear, 1);
-      table = { palette: buildPalette(h.count, h.sums, colors), lookup: new Int16Array(1 << 15).fill(-1) };
-    }
-    const indices = indexFrame(rgb, clear, width, table.palette, table.lookup, dither);
-    // Graphic control: restore to background between frames, index 0 transparent.
-    out.push(0x21, 0xf9, 4, (2 << 2) | (options.matte ? 0 : 1));
-    out.u16(delays[index]);
-    out.push(0, 0);
-    out.push(0x2c);
-    out.u16(0);
-    out.u16(0);
-    out.u16(width);
-    out.u16(height);
-    out.push(0x87);
-    writePalette(out, table.palette);
-    lzw(indices, out);
-    onFrame(index + 1);
-  });
-  out.push(0x3b);
+  return out.done();
+}
+
+export const GIF_TRAILER = new Uint8Array([0x3b]);
+
+/** One complete frame: frames are independent, so they can be made in any order. */
+export function encodeFrame(
+  frame: Img,
+  options: Pick<GifOptions, 'quality' | 'matte'>,
+  delay: number,
+  palette: RGB[] | null,
+): Uint8Array<ArrayBuffer> {
+  const { rgb, clear } = prepare(frame, options.matte);
+  let colors = palette;
+  if (!colors) {
+    const h = createHistogram();
+    count(h, rgb, clear);
+    colors = buildPalette(h.count, h.sums, paletteSize(options.quality));
+  }
+  const dither = options.quality >= 60 ? 12 : 0;
+  const indices = indexFrame(rgb, clear, frame.width, colors, new Int16Array(1 << 15).fill(-1), dither);
+  const out = new Bytes();
+  // Graphic control: restore to background between frames, index 0 transparent.
+  out.push(0x21, 0xf9, 4, (2 << 2) | (options.matte ? 0 : 1));
+  out.u16(delay);
+  out.push(0, 0);
+  out.push(0x2c);
+  out.u16(0);
+  out.u16(0);
+  out.u16(frame.width);
+  out.u16(frame.height);
+  out.push(0x87);
+  writePalette(out, colors);
+  lzw(indices, out);
+  return out.done();
+}
+
+/** A GIF of a single still picture. */
+export function encodeStill(img: Img, options: Pick<GifOptions, 'quality' | 'matte'>): Uint8Array<ArrayBuffer> {
+  const out = new Bytes();
+  out.append(gifHeader(img.width, img.height, { loop: false, loopCount: 0 }));
+  out.append(encodeFrame(img, options, 10, null));
+  out.append(GIF_TRAILER);
   return out.done();
 }

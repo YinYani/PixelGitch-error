@@ -40,7 +40,9 @@ export const mcuGlitch: EffectFn = (src, p, ctx) => {
   const rng = createRng(`${ctx.seed}::mcuGlitch`);
   const bandRng = rng.fork('bands');
   const intensity = 3 + (amount / 100) * 20;
-  const maxDrift = 10 + (drift / 100) * 120;
+  // Weak damage is also smaller, not only rarer.
+  const force = Math.sqrt(amount / 45);
+  const maxDrift = (10 + (drift / 100) * 120) * force;
   const driftScale = maxDrift / 70;
 
   const isNoise1D = mode === 0;
@@ -85,7 +87,7 @@ export const mcuGlitch: EffectFn = (src, p, ctx) => {
     curDy = bandRng.range(-28, 28) * driftScale;
     curDcb = bandRng.range(-55, 55) * driftScale;
     curDcr = bandRng.range(-55, 55) * driftScale;
-    curShift = bandRng.int(-4, 4) * mcuW;
+    curShift = Math.round(bandRng.int(-4, 4) * force) * mcuW;
   }
 
   const colsMcu = Math.max(1, Math.floor(Wv / mcuW));
@@ -112,7 +114,7 @@ export const mcuGlitch: EffectFn = (src, p, ctx) => {
         curDcb = Math.max(-115, Math.min(115, curDcb + bandRng.range(-75, 75) * driftScale));
         curDcr = Math.max(-115, Math.min(115, curDcr + bandRng.range(-75, 75) * driftScale));
         if (bandRng.next() < 0.7) {
-          curShift = (curShift + bandRng.int(-14, 14) * mcuW) % Math.max(mcuW, Wv);
+          curShift = (curShift + Math.round(bandRng.int(-14, 14) * force) * mcuW) % Math.max(mcuW, Wv);
         }
       }
       invertChroma = bandRng.next() < 0.14 * Math.min(1.5, driftScale);
@@ -247,7 +249,7 @@ export const mcuGlitch: EffectFn = (src, p, ctx) => {
 
 /**
  * Bit Corrupt — channel-level corruption regimes adapted from JPEG
- * mutation modes (1-bit, 1–2-bit, nibble mask, full-byte overwrite).
+ * mutation modes (1-bit, 1–2-bit, random values).
  * Mutations happen on a normalised cell grid; `balance` pulls clipped cells
  * back toward the original (readability guard from the reference metrics).
  */
@@ -270,8 +272,10 @@ const bitClassic: EffectFn = (src, p, ctx) => {
   const cols = Math.max(1, Math.round(160 / cell));
   const rows = Math.max(1, Math.round((cols * h) / w));
 
-  const density = amount <= 25 ? 0.22 : amount <= 55 ? 0.42 : amount <= 80 ? 0.6 : 0.8;
-  const active = Math.min(1, (amount / 100) * density * 3.1);
+  // Above 55 the damage turns from flipped bits into random values, up to every cell and every bit.
+  const heavy = Math.max(0, (amount - 55) / 45);
+  const light = (Math.min(55, amount) / 100) * (amount <= 25 ? 0.68 : 1.3);
+  const active = light + (1 - light) * heavy;
   const seed = ctx.seed | 0;
 
   for (let y = 0; y < h; y++) {
@@ -309,13 +313,8 @@ const bitClassic: EffectFn = (src, p, ctx) => {
           mask |= 1 << bit2;
         }
         nextVal = oldVal ^ mask;
-      } else if (amount <= 80) {
-        const mask = 1 + Math.floor(h1 * 0x3f);
-        nextVal = oldVal ^ mask;
-        if (nextVal === oldVal) nextVal = (oldVal + 17) & 0xff;
       } else {
-        nextVal = Math.floor(h1 * 255);
-        if (nextVal === oldVal) nextVal = (oldVal + 91) % 255;
+        nextVal = oldVal ^ (1 + Math.floor(h1 * (63 + 191 * heavy)));
       }
 
       // Readability guard: clipped or strongly shifted luma is pulled toward original.
@@ -325,7 +324,7 @@ const bitClassic: EffectFn = (src, p, ctx) => {
       const b = channel === 2 ? nextVal : s[i + 2];
       const newLum = 0.299 * r + 0.587 * g + 0.114 * b;
       const clipped = newLum < 12 || newLum > 243 || Math.abs(newLum - origLum) > 64;
-      const pull = balance * (clipped ? 1 : 0.22);
+      const pull = balance * (clipped ? 1 : 0.44 * balance);
 
       d[i] = s[i] + (r - s[i]) * (1 - pull);
       d[i + 1] = s[i + 1] + (g - s[i + 1]) * (1 - pull);

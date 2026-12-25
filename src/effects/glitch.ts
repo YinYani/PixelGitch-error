@@ -1,6 +1,6 @@
 import { hash2, mulberry32 } from '../engine/prng';
 import { motion } from './anim';
-import { ease, glow, look, row, screen, smoothNoise } from './kit';
+import { ease, firstFast, glow, look, row, screen, smoothNoise } from './kit';
 import type { EffectFn } from './types';
 import { cloneImg, createImg, px } from './util';
 
@@ -110,13 +110,13 @@ export const rgbSplit: EffectFn = (src, p, ctx) => {
 export const scanlines: EffectFn = (src, p, ctx) => {
   const { width: w, height: h, data: s } = src;
   const m = motion(ctx.anim);
-  const op = Math.min(1, Math.max(0, (p.opacity / 100) * Math.max(0.25, ctx.g) * (1 + 0.4 * m.fast())));
-  if (op <= 0) return cloneImg(src);
+  const force = firstFast((p.opacity / 100) * (1 + 0.4 * m.fast()));
+  if (force <= 0) return cloneImg(src);
   const out = createImg(w, h);
   const d = out.data;
-  const force = 1 - (1 - op) ** 2;
   const spacing = px(p.spacing, ctx.scale, 2) * m.scale;
-  const oy = m.travel(spacing, 5);
+  // Every second line is different, so only two lines make a full step.
+  const oy = m.travel(spacing * 2, 2.5);
   // A wide dark bar rolls down the tube; it starts just above the frame.
   const bar = m.travel(1.24, 1) - 0.12;
   const l = look(src);
@@ -212,7 +212,7 @@ export const pixelSort: EffectFn = (src, p, ctx) => {
   const { width: w, height: h, data: s } = src;
   const out = cloneImg(src);
   const d = out.data;
-  const chance = Math.min(1, (p.amount / 100) * ctx.g);
+  const chance = p.amount / 100;
   const m = motion(ctx.anim);
   const l = look(src);
   // The threshold is set for an average picture; dark and light ones move it.
@@ -220,7 +220,7 @@ export const pixelSort: EffectFn = (src, p, ctx) => {
   const groups = Math.max(1, Math.ceil(300 / m.scale));
   const scroll = Math.floor(m.travel(groups, 2));
   const curve = smoothNoise(ctx.seed, 'sort');
-  const bend = Math.min(1, chance * 1.6) * 0.075 * h;
+  const bend = chance ** 0.4 * 0.075 * h;
   const path = Int32Array.from({ length: w }, (_, x) =>
     Math.round(bend * (curve((x / w) * 2.3, 4.2) * 1.7 + 0.5 * curve((x / w) * 5.1, 11.8))),
   );

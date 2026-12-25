@@ -1,7 +1,7 @@
 import { hash2 } from '../engine/prng';
 import { motion } from './anim';
 import { medianCut } from './color';
-import { cells, ease, look, row, tap } from './kit';
+import { cells, ease, firstFast, look, row, tap } from './kit';
 import type { EffectFn } from './types';
 import { cloneImg, createImg, lineCoverage, px } from './util';
 
@@ -178,7 +178,7 @@ export const dither: EffectFn = (src, p, ctx) => {
   const cell = px(p.cell, ctx.scale) * m.scale;
   const strength = p.strength / 100;
   const l = look(src);
-  const count = Math.max(2, Math.round(p.levels)) * 2;
+  const count = Math.max(4, Math.round(p.levels * 2));
 
   // The palette is stretched to deep shadows and clean lights and made juicier.
   const found = medianCut(src, count).sort((a, b) => 0.3 * (a[0] - b[0]) + 0.59 * (a[1] - b[1]) + 0.11 * (a[2] - b[2]));
@@ -239,7 +239,7 @@ export const dither: EffectFn = (src, p, ctx) => {
       const lift = sweep + (bright - softRow[x]) * 130 - 34 * ease((edgeRow[x] - 0.55) / 0.4) * (1 - bright);
       const key = (byte(c[j] + lift) << 10) | (byte(c[j + 1] + lift) << 5) | byte(c[j + 2] + lift);
       if (mixA[key] < 0) plan(key);
-      const jitter = m.amount > 0 ? 0.4 * m.wave(hash2(ctx.seed, x, y) * 6.283) + 0.04 * m.fast() : 0;
+      const jitter = m.amount > 0 ? 0.3 * m.wave(hash2(ctx.seed, x, y) * 6.283) + 0.14 * m.fast(hash2(ctx.seed + 1, x, y) * 6.283) : 0;
       const drawing = PATTERNS[bright < 0.3 ? 0 : bright < 0.68 ? 1 : 2];
       const t = 0.5 + (drawing[(y & 7) * 8 + (x & 7)] - 0.5) * strength + jitter;
       paint[k] = share[key] > t ? mixB[key] : mixA[key];
@@ -270,8 +270,7 @@ export const pixelGrid: EffectFn = (src, p, ctx) => {
   const size = px(p.size, ctx.scale, 2) * m.scale;
   const ox = m.travel(size, 4),
     oy = m.travel(size, 2);
-  const op = Math.min(1, Math.max(0, (p.opacity / 100) * (1 + 0.6 * m.fast())));
-  const force = 1 - (1 - op) ** 2.4;
+  const force = firstFast((p.opacity / 100) * (1 + 0.6 * m.fast()));
   const l = look(src);
   const grid = cells(src, size, -ox, -oy);
   const edge = new Float32Array(w),

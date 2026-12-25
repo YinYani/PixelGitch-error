@@ -411,8 +411,24 @@ input[type='range']:disabled {
   font-size: 12px;
   margin-bottom: 2px;
 }
-.slider-head output {
+.slider-head input {
+  width: 58px;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
   color: var(--text);
+  font: inherit;
+  text-align: right;
+  appearance: textfield;
+}
+.slider-head input::-webkit-inner-spin-button {
+  display: none;
+}
+.slider-head input:hover:enabled,
+.slider-head input:focus {
+  border-color: var(--line);
+  background: var(--graphite-2);
 }
 .slider.is-disabled {
   opacity: 0.45;
@@ -1026,6 +1042,92 @@ input[type='range']:disabled {
 .fractal-history-item:focus-visible {
   border-color: var(--pink);
 }
+.past-pictures {
+  margin-top: 12px;
+}
+.past-pictures h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.past-pictures ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-height: 170px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.past-pictures li {
+  position: relative;
+}
+.past-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  cursor: pointer;
+  aspect-ratio: 16 / 9;
+}
+.past-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.past-item:hover,
+.past-item:focus-visible {
+  border-color: var(--pink);
+}
+.past-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(11, 10, 15, 0.75);
+  color: var(--text);
+  line-height: 1;
+  cursor: pointer;
+}
+.past-pictures .is-current .past-item,
+.media-thumb-box.is-chosen .media-thumb {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 1px var(--pink);
+}
+.past-save {
+  top: auto;
+  bottom: 2px;
+}
+.past-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.past-result {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.media-thumb-box {
+  position: relative;
+  display: grid;
+}
+.media-thumb-box .past-save {
+  width: 26px;
+  height: 26px;
+}
+.past-remove:hover {
+  color: var(--pink);
+}
 .bg-export-row {
   display: flex;
   flex-direction: column;
@@ -1282,10 +1384,63 @@ input[type='range']:disabled {
   border-top: 1px solid var(--line);
   flex-wrap: wrap;
 }
-.gif-controls .gif-timeline {
+.gif-time {
   flex: 1;
-  min-width: 120px;
-  width: auto;
+  min-width: 140px;
+}
+.gif-time input {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+.gif-trim {
+  position: relative;
+  height: 18px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  background: var(--graphite-2);
+}
+.gif-trim-kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: rgba(155, 127, 209, 0.35);
+}
+/* Two sliders share one track: only their handles catch the pointer. */
+.gif-trim input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.gif-trim input::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+.gif-trim input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 18px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--pink);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.gif-trim input::-moz-range-thumb {
+  width: 10px;
+  height: 18px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--pink);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+.gif-trim input:disabled::-webkit-slider-thumb {
+  background: var(--line);
 }
 .gif-counter {
   color: var(--muted);
@@ -1349,6 +1504,9 @@ input[type='range']:disabled {
   padding: 1px 7px;
 }
 .gif-still {
+  display: block;
+  font-size: 11px;
+  white-space: normal;
   color: #ffc46b;
 }
 .gif-settings select {
@@ -1456,6 +1614,7 @@ input[type='range']:disabled {
 }
 .media-run,
 .media-ai-run,
+.media-movie-run,
 .media-download {
   width: 100%;
   padding: 12px;
@@ -1501,6 +1660,9 @@ input[type='range']:disabled {
 }
 .media-warning p {
   margin: 0 0 6px;
+}
+.media-lock {
+  display: contents;
 }
 .media-step .slider {
   margin: 2px 0 8px 20px;

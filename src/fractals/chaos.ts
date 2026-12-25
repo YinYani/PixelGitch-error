@@ -1,5 +1,5 @@
 import type { Rng } from '../engine/glitchRng';
-import { Density, logRange, TAU, type Build, type Built } from './core';
+import { Density, isFinal, logRange, TAU, type Build, type Built } from './core';
 import { randomRotation } from './solids';
 
 const gridSize = (detail: number) => Math.round(900 * Math.min(2.4, detail));
@@ -56,7 +56,7 @@ export function drawCloud(cloud: Cloud, rng: Rng, detail: number, zoom: [number,
       y = (p[1] - cy) * k * zoomK;
     grid.add(x * c - y * s, x * s + y * c, (p[2] - t0) * kt);
   }
-  return { sample: grid.sampler() };
+  return { sample: grid.sampler(isFinal(detail)) };
 }
 
 /** A flow dx/dt = f(x) solved with the classic Runge–Kutta step and seen from a random side. */

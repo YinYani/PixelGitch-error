@@ -23,6 +23,8 @@ export type WorkerRequest =
       width: number;
       height: number;
       params: BackgroundParams;
+      /** Only these rows, answered as a pixel buffer. */
+      rows?: [y0: number, y1: number];
     };
 
 /** Request body without the transport id (distributes over the union). */

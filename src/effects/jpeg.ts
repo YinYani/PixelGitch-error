@@ -3,8 +3,7 @@ import { computeReadabilityMetrics, getCorruptionConfig, precomputeOrigMetrics, 
 import { createRng } from '../engine/glitchRng';
 import { hash2 } from '../engine/prng';
 import { motion, type Motion } from './anim';
-import type { EffectFn } from './types';
-import type { Img } from './types';
+import type { Ctx, EffectFn, Img, Params } from './types';
 import { cloneImg, createImg, num } from './util';
 
 /**
@@ -16,6 +15,8 @@ import { cloneImg, createImg, num } from './util';
  */
 const JPEG_THUMB_SIDE = 192;
 const JPEG_POSTERIZE_LEVELS = 6;
+/** Damages tried in every part of the picture; the more readable one stays. */
+const TRIALS = 2;
 
 /** Small separable box blur to remove sub-pixel sampling noise between resolutions. */
 function smoothThumb(img: Img): Img {
@@ -142,9 +143,9 @@ function areaResample(src: Img, dw: number, dh: number): Img {
  * Carries the damage found in the small codec picture over to the full-size one, so the
  * picture keeps its detail. As in a real broken file, an error in one block shifts the
  * brightness, the colour and the position of all blocks after it until the
- * decoder recovers.
+ * decoder recovers. `reach` makes every one of these errors smaller or larger.
  */
-function spread(src: Img, clean: Img, bad: Img, force: number, ctx: Parameters<EffectFn>[2], m: Motion): Img {
+function spread(src: Img, clean: Img, bad: Img, force: number, reach: number, ctx: Ctx, m: Motion): Img {
   const { width: w, height: h, data: s } = src;
   const out = createImg(w, h);
   const d = out.data;
@@ -227,7 +228,7 @@ function spread(src: Img, clean: Img, bad: Img, force: number, ctx: Parameters<E
       const bx = Math.min(cols - 1, Math.floor(tx / 8));
       const k = by * cols + bx;
       // Shifted blocks show a neighbour; stuck ones repeat the column where it broke.
-      let sx = x + slip[k] * side * 0.5 * m.scale;
+      let sx = x + slip[k] * reach * side * 0.5 * m.scale;
       if (smear[k] >= 0) sx = smear[k] * side + (x - bx * side) * 0.12;
       const px = sx < 0 ? 0 : sx > w - 1 ? w - 1 : Math.round(sx);
       const j = (y * w + px) * 4,
@@ -236,7 +237,7 @@ function spread(src: Img, clean: Img, bad: Img, force: number, ctx: Parameters<E
       const e = hurt[k];
       for (let c = 0; c < 3; c++) {
         const raw = bad.data[t + c] - clean.data[t + c];
-        d[i + c] = s[j + c] + drift[k * 3 + c] + raw * (0.45 + 0.35 * e);
+        d[i + c] = s[j + c] + (drift[k * 3 + c] + raw * (0.45 + 0.35 * e)) * reach;
       }
       d[i + 3] = s[i + 3];
     }
@@ -269,7 +270,7 @@ const stateCache = new WeakMap<Img, { key: string; images: (Img | undefined)[] }
  * to state. Each MCU of the codec moves through them at its own moments, so the
  * damage keeps changing in place instead of the whole frame being swapped.
  */
-function corruptStates(src: Img, p: Parameters<EffectFn>[1], ctx: Parameters<EffectFn>[2], m: Motion): Img {
+function corruptStates(src: Img, p: Params, ctx: Ctx, m: Motion): Img {
   const { width: w, height: h } = src;
   const states = 4 * Math.max(1, Math.round(ctx.anim!.freq));
   const key = `${JSON.stringify(p)}|${ctx.seed}|${m.scale}|${states}`;
@@ -307,7 +308,7 @@ function corruptStates(src: Img, p: Parameters<EffectFn>[1], ctx: Parameters<Eff
   return out;
 }
 
-const corruptFrame = (src: Img, p: Parameters<EffectFn>[1], ctx: Parameters<EffectFn>[2], m: Motion): Img => {
+function corruptFrame(src: Img, p: Params, ctx: Ctx, m: Motion): Img {
   const corruption = num(p.corruption, 38, 0, 100);
   const quality = num(p.quality, 78, 1, 100);
   const balance = num(p.balance, 50, 0, 100);
@@ -334,8 +335,7 @@ const corruptFrame = (src: Img, p: Parameters<EffectFn>[1], ctx: Parameters<Effe
     const mcuCount = segs0.length;
     if (corruption > 0 && mcuCount > 1) {
       const K = Math.min(4 + Math.round(corruption / 9), mcuCount);
-      const cfg = getCorruptionConfig(corruption, balance > 0);
-      const M = balance <= 0 ? 1 : Math.max(1, Math.min(cfg.M, 1 + Math.round((balance / 100) * 2)));
+      const cfg = getCorruptionConfig(corruption);
       const origMetrics = precomputeOrigMetrics(thumb64(canonical));
       // Damaged entropy bytes per MCU: grows with corruption, from a small
       // splice that mostly shifts DC/AC magnitudes to full random MCU payloads.
@@ -349,8 +349,8 @@ const corruptFrame = (src: Img, p: Parameters<EffectFn>[1], ctx: Parameters<Effe
         const startRow = Math.floor((z / K) * 64);
         let bestBuf: Uint8Array | null = null;
         let bestCost = Infinity;
-        for (let m = 0; m < M; m++) {
-          const trialRng = rng.fork(`z${z}-t${m}`);
+        for (let trial = 0; trial < TRIALS; trial++) {
+          const trialRng = rng.fork(`z${z}-t${trial}`);
           // Zone band -> deterministic MCU; replacement payload comes purely
           // from the RNG so the damaged MCU decodes identically at any source
           // resolution (clean MCUs keep the near-identical canonical image).
@@ -383,9 +383,10 @@ const corruptFrame = (src: Img, p: Parameters<EffectFn>[1], ctx: Parameters<Effe
 
     const decoded = decodeJpeg(buf, { tolerant: true });
     const glitched: Img = { width: decoded.width, height: decoded.height, data: decoded.data };
-    return spread(src, clean, glitched, corruption / 100, ctx, m);
+    const reach = 1.6 - (1.2 * balance) / 100;
+    return spread(src, clean, glitched, corruption / 100, reach, ctx, m);
   } catch {
     // Any unsupported/corrupt case falls back to the untouched image.
     return cloneImg(src);
   }
-};
+}

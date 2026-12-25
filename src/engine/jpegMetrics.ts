@@ -12,10 +12,6 @@ import type { Img } from '../effects/types';
  */
 
 interface CorruptionConfig {
-  corruption: number;
-  autoBalance: boolean;
-  M: number;
-  mutationMode: '1-bit' | '1-2-bit' | 'nibble' | 'full-byte';
   maxClipRatio: number;
   minDetailRetention: number;
   targetLumaMad: number;
@@ -34,23 +30,8 @@ function lerp(c0: number, c1: number, v0: number, v1: number, val: number): numb
 }
 
 /** Four regimes (clean bands / readable glitch / heavy decay / meltdown). */
-export function getCorruptionConfig(corruption = 30, autoBalance = true): CorruptionConfig {
+export function getCorruptionConfig(corruption: number): CorruptionConfig {
   const c = Math.max(0, Math.min(100, Number.isFinite(corruption) ? corruption : 0));
-  let mutationMode: CorruptionConfig['mutationMode'];
-  let defaultM: number;
-  if (c <= 25) {
-    mutationMode = '1-bit';
-    defaultM = 6;
-  } else if (c <= 55) {
-    mutationMode = '1-2-bit';
-    defaultM = 5;
-  } else if (c <= 80) {
-    mutationMode = 'nibble';
-    defaultM = 3;
-  } else {
-    mutationMode = 'full-byte';
-    defaultM = 1;
-  }
   let maxClipRatio: number;
   let minDetailRetention: number;
   let targetLumaMad: number;
@@ -82,10 +63,6 @@ export function getCorruptionConfig(corruption = 30, autoBalance = true): Corrup
     wClip = 100;
   }
   return {
-    corruption: c,
-    autoBalance,
-    M: autoBalance ? defaultM : 1,
-    mutationMode,
     maxClipRatio,
     minDetailRetention,
     targetLumaMad,

@@ -1,4 +1,5 @@
 import { PIPELINE } from '../effects/registry';
+import { distortParams } from '../effects/strength';
 import type { Img } from '../effects/types';
 import type { Settings } from '../store/settings';
 import { normalizeParams } from './params';
@@ -32,7 +33,8 @@ export function renderPipeline(src: Img, settings: Settings): Img {
   for (const def of PIPELINE) {
     const st = settings.effects[def.id];
     if (!st?.enabled) continue;
-    img = def.fn(img, normalizeParams(def.params, st.params), ctx);
+    const params = normalizeParams(def.params, st.params);
+    img = def.fn(img, distortParams(def.id, def.params, params, ctx.g), ctx);
   }
   return img === src ? { width: src.width, height: src.height, data: new Uint8ClampedArray(src.data) } : img;
 }

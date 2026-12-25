@@ -1,7 +1,7 @@
 import type { Img } from '../effects/types';
 import { createImg } from '../effects/util';
 
-/** Decoder for GIFs written by `encodeGif` (full frames); used to verify every export. */
+/** Decoder for GIFs written by this app (full frames); used to verify every exported frame. */
 interface DecodedGif {
   width: number;
   height: number;

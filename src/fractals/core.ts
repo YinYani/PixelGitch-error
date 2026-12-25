@@ -296,7 +296,7 @@ export class Density {
    * Log-density display. A little of the average of ever wider neighbourhoods is
    * mixed in: it hides the sampling grain and gives a natural glow.
    */
-  sampler(gain = 1): Sampler {
+  sampler(fine = false): Sampler {
     const n = this.n;
     const { hits, tint } = this;
     const lit = new Float32Array(n * n);
@@ -308,8 +308,11 @@ export class Density {
         used++;
       }
     const mean = sum / Math.max(1, used);
+    // Where points are few, single dots are noise: there the average around them counts.
+    const near = fine ? blur(hits, n, 1) : hits;
     for (let i = 0; i < hits.length; i++) {
-      lit[i] = Math.log1p((hits[i] / mean) * 2.2 * gain);
+      const trust = fine ? smooth(0.5, 4, near[i]) : 1;
+      lit[i] = Math.log1p((mix(near[i], hits[i], trust) / mean) * 2.2);
       tint[i] = hits[i] > 0 ? tint[i] / hits[i] : 0;
     }
     const glow = blur(lit, n, Math.max(2, Math.round(n / 90)));
@@ -365,6 +368,9 @@ export function blur(src: Float32Array, n: number, r: number): Float32Array {
   }
   return a;
 }
+
+/** The picture itself, not a rough one for judging: extra care that must not change which candidate wins. */
+export const isFinal = (detail: number) => detail >= 1;
 
 /** What a fractal hands to the renderer. */
 export interface Built {

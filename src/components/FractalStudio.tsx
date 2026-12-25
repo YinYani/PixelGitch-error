@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { downloadBlob, FORMAT_EXT } from '../engine/export';
+import { canvasToBlob, downloadBlob, FORMAT_EXT } from '../engine/export';
 import { toImageData } from '../engine/source';
 import { openImage, sendTo } from '../media/image';
 import { FRACTALS, fractalDef, type FractalId } from '../fractals/catalog';
@@ -11,6 +11,8 @@ import { FRACTAL_SEED_MAX, useFractal } from '../store/fractal';
 import { useUi, type AppMode, type ExportFormat } from '../store/ui';
 import { BackgroundTabs } from './BackgroundTabs';
 import { drawOverlay, OverlayControl, OverlayLayer } from './PictureOverlay';
+import { NumberInput } from './NumberInput';
+import { Slider } from './Slider';
 import { useZoom } from './useZoom';
 
 const PREVIEW_MAX_SIDE = 1000;
@@ -120,8 +122,8 @@ export function FractalStudio() {
     maxFit: 1,
   });
   const dpr = window.devicePixelRatio || 1;
-  // Zoomed in past the preview's own pixels: draw the picture at its real size.
-  const sharp = fresh && !busy && !zoom.isFit && shrink < 1 && zoom.scale * dpr > 1.02;
+  // The screen has more pixels than the preview (zoom, or a dense display): draw the picture at its real size.
+  const sharp = fresh && !busy && shrink < 1 && zoom.scale * dpr > 1.02;
   useEffect(() => {
     if (!sharp) return;
     let job: FractalJob | null = null;
@@ -173,15 +175,6 @@ export function FractalStudio() {
     return canvas;
   };
 
-  const toBlob = (canvas: HTMLCanvasElement, type: ExportFormat) =>
-    new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error('Export failed'))),
-        `image/${type}`,
-        type === 'png' ? undefined : quality / 100,
-      ),
-    );
-
   const deliver = async (hand: (canvas: HTMLCanvasElement) => Promise<void>) => {
     try {
       const canvas = await renderFull();
@@ -195,10 +188,12 @@ export function FractalStudio() {
 
   const name = `fractal-${fractal}-${seed}`;
   const onExport = () =>
-    deliver(async (canvas) => downloadBlob(await toBlob(canvas, format), `pixelgitch-${name}-${width}x${height}.${FORMAT_EXT[format]}`));
+    deliver(async (canvas) =>
+      downloadBlob(await canvasToBlob(canvas, format, quality), `pixelgitch-${name}-${width}x${height}.${FORMAT_EXT[format]}`),
+    );
   const openIn = (mode: AppMode) =>
     deliver(async (canvas) => {
-      sendTo(await openImage(await toBlob(canvas, 'png'), `${name}.png`), mode);
+      await sendTo(await openImage(await canvasToBlob(canvas, 'png', 100), `${name}.png`), mode);
       // The picture is part of the background now; it must not be laid on top twice.
       useUi.getState().set({ overlay: false });
     });
@@ -292,21 +287,7 @@ export function FractalStudio() {
                 <option value="webp">WebP</option>
               </select>
             </label>
-            {format !== 'png' && (
-              <label className="bg-field">
-                <span>
-                  {t('Quality')} {quality}
-                </span>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={quality}
-                  aria-label={t('Quality')}
-                  onChange={(e) => set({ quality: Number(e.target.value) })}
-                />
-              </label>
-            )}
+            {format !== 'png' && <Slider label={t('Quality')} value={quality} min={10} max={100} onChange={(v) => set({ quality: v })} />}
             <label className="bg-field">
               <span>{t('What to draw')}</span>
               <select
@@ -326,16 +307,14 @@ export function FractalStudio() {
             </label>
             <label className="seed bg-seed">
               <span>{t('Picture number')}</span>
-              <input
-                type="number"
+              <NumberInput
                 className="bg-seed-input fractal-seed"
                 min={0}
                 max={FRACTAL_SEED_MAX}
-                step={1}
                 value={seed}
                 disabled={task.kind === 'full'}
                 aria-label={t('Picture number')}
-                onChange={(e) => set({ seed: Number(e.target.value) })}
+                onChange={(v) => set({ seed: v })}
               />
             </label>
             <p className="hint">{t('The same number always gives the same picture.')}</p>

@@ -2,6 +2,7 @@ import { downloadBlob, exportFilename, renderExport } from '../engine/export';
 import { useLang, useT, type Lang } from '../i18n';
 import { useEditor } from '../store/editor';
 import { useUi, type ExportFormat } from '../store/ui';
+import { NumberInput } from './NumberInput';
 
 const LANGS: { id: Lang; label: string; name: string }[] = [
   { id: 'ru', label: 'RU', name: 'Русский' },
@@ -99,16 +100,14 @@ export function TopBar({ onOpenLeft, onOpenRight, showLeft, showRight }: TopBarP
           <div className="topbar-group seed-group">
             <label className="seed" title={t('Seed for reproducible generation')}>
               <span>{t('Seed')}</span>
-              <input
-                type="number"
+              <NumberInput
                 className="seed-input"
                 min={0}
                 max={2147483647}
-                step={1}
                 value={seed}
                 aria-label={t('Seed')}
                 title={t('Seed for reproducible generation')}
-                onChange={(e) => setSeed(Number(e.target.value))}
+                onChange={setSeed}
               />
             </label>
           </div>
@@ -180,8 +179,8 @@ export function TopBar({ onOpenLeft, onOpenRight, showLeft, showRight }: TopBarP
               {t(exporting ? 'Exporting…' : 'Export')}
             </button>
             {showRight && (
-              <button className="btn btn-small" onClick={onOpenRight} aria-label={t('Export')} title={t('Export')}>
-                ⬇
+              <button className="btn btn-small" onClick={onOpenRight} aria-label={t('Effect settings')} title={t('Effect settings')}>
+                ⚙
               </button>
             )}
           </div>

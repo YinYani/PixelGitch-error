@@ -2,11 +2,24 @@ import { useState, type PointerEvent } from 'react';
 import { useT } from '../../i18n';
 import type { SourceImage } from '../../store/ui';
 import { useZoom } from '../useZoom';
+import { useObjectUrl } from './shared';
 
 /** Original and result one over the other, with a movable border. */
 export function CompareView({ before, after, busy }: { before: SourceImage; after: SourceImage | null; busy: boolean }) {
   const t = useT();
   const [split, setSplit] = useState(50);
+  // Two moving pictures get new addresses and appear together, so that they play in step.
+  const both = before.animated && !!after?.animated;
+  const beforeUrl = useObjectUrl(both ? before.original : null);
+  const afterUrl = useObjectUrl(both ? after.original : null);
+  const pair = both && beforeUrl && afterUrl ? `${beforeUrl} ${afterUrl}` : null;
+  const [loaded, setLoaded] = useState<string[]>([]);
+  const waits = pair !== null && !(loaded.includes(beforeUrl!) && loaded.includes(afterUrl!));
+  const moving = (url: string | null) =>
+    pair && url
+      ? { src: url, key: url, onLoad: () => setLoaded((l) => [...l.slice(-3), url]), style: waits ? { visibility: 'hidden' as const } : {} }
+      : null;
+  const [old, fresh] = [moving(beforeUrl), moving(afterUrl)];
   const shown = after ?? before;
   const dpr = window.devicePixelRatio || 1;
   // 100% = one pixel of the result on one pixel of the screen. The view is counted in pixels
@@ -28,16 +41,26 @@ export function CompareView({ before, after, busy }: { before: SourceImage; afte
     <div className="media-compare" data-testid="media-compare">
       <div ref={zoomRef} className={`media-view ${zoom.className}`}>
         <div className={`media-frame zoom-frame${percent >= 1.99 ? ' is-magnified' : ''}`} style={zoom.frame}>
-          <img src={before.image.src} alt={t('Original')} data-testid="media-before" draggable={false} />
+          <img
+            key={old?.key}
+            src={old?.src ?? before.image.src}
+            onLoad={old?.onLoad}
+            style={old?.style}
+            alt={t('Original')}
+            data-testid="media-before"
+            draggable={false}
+          />
           {after && (
             <>
               <img
-                src={after.image.src}
+                key={fresh?.key}
+                src={fresh?.src ?? after.image.src}
+                onLoad={fresh?.onLoad}
                 alt={t('Result')}
                 data-testid="media-after"
                 draggable={false}
                 className={busy ? 'is-old' : ''}
-                style={{ clipPath: `inset(0 0 0 ${split}%)` }}
+                style={{ ...fresh?.style, clipPath: `inset(0 0 0 ${split}%)` }}
               />
               <div
                 className="divider"

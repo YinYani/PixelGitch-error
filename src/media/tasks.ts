@@ -1,5 +1,5 @@
 import type { Img } from '../effects/types';
-import { encodeGif } from '../gif/encode';
+import { encodeStill } from '../gif/encode';
 import { enhance, type EnhanceSettings } from './enhance';
 import { resample } from './resample';
 
@@ -68,7 +68,7 @@ export async function runMediaTask(task: MediaTask, progress: (v: number) => voi
       return new Uint8Array(await encode(image, { ...options, speed: 10 - task.effort }));
     }
     case 'encodeGif':
-      return encodeGif([task.img], { delayMs: 100, quality: 100, loop: false, loopCount: 0, matte: null });
+      return encodeStill(task.img, { quality: 100, matte: null });
     case 'resize':
       return resample(task.img, task.width, task.height, progress);
     case 'enhance':

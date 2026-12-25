@@ -3,13 +3,13 @@
 const ascii = (b: Uint8Array, at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n));
 const u32 = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0;
 const u32le = (b: Uint8Array, at: number) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0;
-const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+export const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
 const be32 = (v: number) => new Uint8Array([v >>> 24, v >>> 16, v >>> 8, v]);
-const le32 = (v: number) => new Uint8Array([v, v >>> 8, v >>> 16, v >>> 24]);
+export const le32 = (v: number) => new Uint8Array([v, v >>> 8, v >>> 16, v >>> 24]);
 
 export type Bytes = Uint8Array<ArrayBuffer>;
 
-function join(...parts: Uint8Array[]): Bytes {
+export function join(...parts: Uint8Array[]): Bytes {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) {
@@ -51,7 +51,7 @@ function jpegSegments(b: Uint8Array): Segment[] {
   return out;
 }
 
-function* riffChunks(b: Uint8Array): Generator<{ type: string; start: number; size: number }> {
+export function* riffChunks(b: Uint8Array): Generator<{ type: string; start: number; size: number }> {
   for (let at = 12; at + 8 <= b.length;) {
     const size = u32le(b, at + 4);
     yield { type: ascii(b, at, 4), start: at, size };

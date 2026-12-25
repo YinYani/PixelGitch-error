@@ -19,6 +19,8 @@ export interface SourceImage {
   colorSpace: PredefinedColorSpace;
   /** The very first picture this one was made from (Media Studio results). */
   parent?: SourceImage;
+  /** GIF Effects are already drawn into it. */
+  hasGifEffects?: boolean;
   /** The decoded original. Never drawn into or modified. */
   image: HTMLImageElement;
   name: string;

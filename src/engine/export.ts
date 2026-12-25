@@ -5,6 +5,17 @@ import type { ExportFormat, SourceImage } from '../store/ui';
 
 export const FORMAT_EXT: Record<ExportFormat, string> = { png: 'png', jpeg: 'jpg', webp: 'webp' };
 
+/** A finished canvas as a file; `quality` is 1..100 and means nothing for PNG. */
+export function canvasToBlob(canvas: HTMLCanvasElement, format: ExportFormat, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Export failed'))),
+      `image/${format}`,
+      format === 'png' ? undefined : quality / 100,
+    );
+  });
+}
+
 /** Runs the same pipeline as the preview, but on the full-resolution original. */
 export async function renderExport(
   source: Pick<SourceImage, 'image' | 'colorSpace'>,
@@ -17,13 +28,7 @@ export async function renderExport(
   const result = await renderPipelineTask(readPixels(source.image, Infinity, source.colorSpace), settings, { cacheSource: false });
   const canvas = document.createElement('canvas');
   drawRenderOutput(canvas, result, { fill: format === 'jpeg' ? fill : undefined });
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('Export failed'))),
-      `image/${format}`,
-      format === 'png' ? undefined : quality / 100,
-    );
-  });
+  return canvasToBlob(canvas, format, quality);
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -37,7 +42,9 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export function exportFilename(sourceName: string, format: ExportFormat): string {
-  const base = sourceName.replace(/\.[^.]+$/, '') || 'image';
-  return `${base}-PixelGitch-error.${FORMAT_EXT[format]}`;
-}
+/** The name of a file without its extension. */
+export const fileStem = (name: string, fallback = 'image') => name.replace(/\.[^.]+$/, '') || fallback;
+
+export const resultFilename = (sourceName: string, extension: string) => `${fileStem(sourceName)}-PixelGitch-error.${extension}`;
+
+export const exportFilename = (sourceName: string, format: ExportFormat) => resultFilename(sourceName, FORMAT_EXT[format]);

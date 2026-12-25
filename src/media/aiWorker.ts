@@ -3,13 +3,16 @@ import { NET_SCALE, placeTile, tileInput, tilesFor } from './aiTiles';
 import { resample, withPixels } from './resample';
 
 export interface AiRequest {
-  model: ArrayBuffer;
+  /** null = the network sent before. */
+  model: ArrayBuffer | null;
   img: Img;
   scale: 1 | 2 | 4;
   gpu: boolean;
 }
 export type AiReply =
-  { type: 'progress'; value: number } | { type: 'done'; img: Img; engine: 'webgpu' | 'wasm' } | { type: 'error'; message: string };
+  | { type: 'progress'; value: number }
+  | { type: 'done'; img: Img; engine: 'webgpu' | 'wasm'; /** Time of one picture without the start. */ ms: number }
+  | { type: 'error'; message: string };
 
 const scope = self as unknown as {
   onmessage: ((ev: MessageEvent<AiRequest>) => void) | null;
@@ -35,9 +38,11 @@ async function open(model: ArrayBuffer, gpu: boolean) {
   return { ort, session: await ort.InferenceSession.create(model, { executionProviders: ['wasm'] }), engine: 'wasm' as const };
 }
 
+let opened: ReturnType<typeof open> | null = null;
+
 scope.onmessage = async ({ data: { model, img, scale, gpu } }) => {
   try {
-    const { ort, session, engine } = await open(model, gpu);
+    const { ort, session, engine } = await (opened ??= open(model!, gpu));
     const width = img.width * scale;
     const height = img.height * scale;
     const out: Img = { width, height, data: new Uint8ClampedArray(width * height * 4), colorSpace: img.colorSpace };
@@ -52,6 +57,8 @@ scope.onmessage = async ({ data: { model, img, scale, gpu } }) => {
     );
     for (let i = 3; i < out.data.length; i += 4) out.data[i] = mask.data[i];
     const tiles = tilesFor(img.width, img.height);
+    const times: number[] = [];
+    let since = performance.now();
     for (const [n, tile] of tiles.entries()) {
       const { data, side } = tileInput(img, tile);
       const input = new ort.Tensor('float32', data, [1, 3, side, side]);
@@ -61,9 +68,14 @@ scope.onmessage = async ({ data: { model, img, scale, gpu } }) => {
       placeTile(out, net, side, tile, scale);
       result.dispose();
       input.dispose();
+      times.push(performance.now() - since);
+      since = performance.now();
       scope.postMessage({ type: 'progress', value: (n + 1) / tiles.length });
     }
-    scope.postMessage({ type: 'done', img: out, engine }, [out.data.buffer as ArrayBuffer]);
+    // The first tile also prepares the graphics card.
+    const steady = times.length > 1 ? times.slice(1) : times;
+    const ms = (steady.reduce((a, b) => a + b, 0) / steady.length) * tiles.length;
+    scope.postMessage({ type: 'done', img: out, engine, ms }, [out.data.buffer as ArrayBuffer]);
   } catch (err) {
     scope.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) });
   }

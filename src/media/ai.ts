@@ -58,45 +58,74 @@ async function fetchModel(model: AiModel, signal: AbortSignal, progress: (v: num
   return data;
 }
 
+export interface Net {
+  /** One picture at a time; the others wait. */
+  run: (img: Img, scale: 1 | 2 | 4, progress?: (v: number) => void) => Promise<{ img: Img; engine: string; ms: number }>;
+  close: () => void;
+}
+
+/** Loads a network once for any number of pictures. */
+export async function openAi(id: string, signal: AbortSignal, download: (v: number) => void): Promise<Net> {
+  const model = AI_MODELS.find((m) => m.id === id);
+  if (!model) throw new Error('ai-load');
+  const data = await fetchModel(model, signal, download).catch((err) => {
+    throw signal.aborted ? new Cancelled() : err;
+  });
+  if (signal.aborted) throw new Cancelled();
+  const worker = new Worker(new URL('./aiWorker.ts', import.meta.url), { type: 'module' });
+  let fail: ((err: Error) => void) | null = null;
+  let sent = false;
+  let ended: Error | null = null;
+  const end = (reason: Error) => {
+    if (ended) return;
+    ended = reason;
+    worker.terminate();
+    signal.removeEventListener('abort', stop);
+    fail?.(reason);
+  };
+  const stop = () => end(new Cancelled());
+  signal.addEventListener('abort', stop);
+  const one = (img: Img, scale: 1 | 2 | 4, progress?: (v: number) => void) =>
+    new Promise<{ img: Img; engine: string; ms: number }>((resolve, reject) => {
+      if (ended) return reject(ended);
+      fail = reject;
+      worker.onmessage = ({ data: msg }: MessageEvent<AiReply>) => {
+        if (msg.type === 'progress') progress?.(msg.value);
+        else if (msg.type === 'done') {
+          fail = null;
+          resolve(msg);
+        } else end(new Error(msg.message));
+      };
+      worker.onerror = (ev) => end(new Error(ev.message || 'ai'));
+      const request: AiRequest = { model: sent ? null : data, img, scale, gpu: 'gpu' in navigator };
+      sent = true;
+      worker.postMessage(request);
+    });
+  let last: Promise<unknown> = Promise.resolve();
+  return {
+    run: (img, scale, progress) => {
+      if (img.width * img.height * scale * scale > MAX_OUTPUT_PIXELS) return Promise.reject(new Error('memory'));
+      const mine = last.then(() => one(img, scale, progress));
+      last = mine.catch(() => {});
+      return mine;
+    },
+    close: () => end(new Cancelled()),
+  };
+}
+
+/** One picture. */
 export async function runAi(
   id: string,
   img: Img,
   scale: 1 | 2 | 4,
   signal: AbortSignal,
   on: (stage: 'download' | 'work', value: number) => void,
-): Promise<{ img: Img; engine: string }> {
-  const model = AI_MODELS.find((m) => m.id === id);
-  if (!model) throw new Error('ai-load');
-  if (img.width * img.height * scale * scale > MAX_OUTPUT_PIXELS) throw new Error('memory');
-  const data = await fetchModel(model, signal, (v) => on('download', v)).catch((err) => {
-    throw signal.aborted ? new Cancelled() : err;
-  });
-  if (signal.aborted) throw new Cancelled();
-  on('work', 0);
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./aiWorker.ts', import.meta.url), { type: 'module' });
-    const end = () => {
-      worker.terminate();
-      signal.removeEventListener('abort', stop);
-    };
-    const stop = () => {
-      end();
-      reject(new Cancelled());
-    };
-    signal.addEventListener('abort', stop);
-    worker.onmessage = ({ data: msg }: MessageEvent<AiReply>) => {
-      if (msg.type === 'progress') on('work', msg.value);
-      else {
-        end();
-        if (msg.type === 'done') resolve(msg);
-        else reject(new Error(msg.message));
-      }
-    };
-    worker.onerror = (ev) => {
-      end();
-      reject(new Error(ev.message || 'ai'));
-    };
-    const request: AiRequest = { model: data, img, scale, gpu: 'gpu' in navigator };
-    worker.postMessage(request);
-  });
+): Promise<{ img: Img; engine: string; ms: number }> {
+  const net = await openAi(id, signal, (v) => on('download', v));
+  try {
+    on('work', 0);
+    return await net.run(img, scale, (v) => on('work', v));
+  } finally {
+    net.close();
+  }
 }

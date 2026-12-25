@@ -4,6 +4,7 @@ import { useT, type TextKey } from '../../i18n';
 import { sendTo } from '../../media/image';
 import { Cancelled } from '../../media/ffmpeg';
 import { useMedia } from '../../store/media';
+import { NumberInput } from '../NumberInput';
 import { useUi, type AppMode, type SourceImage } from '../../store/ui';
 
 export const formatBytes = (n: number) =>
@@ -13,6 +14,8 @@ interface Work {
   label: TextKey;
   /** null = unknown. */
   value: number | null;
+  /** Said after the percent. */
+  detail?: string;
 }
 
 /** One running operation of a tab: progress, cancel, and an error in plain words. */
@@ -57,7 +60,7 @@ export function WorkStatus({ state }: { state: Pick<ReturnType<typeof useWork>, 
     return (
       <div className="media-work" aria-live="polite">
         <span data-testid="media-stage">
-          {t(work.label)} {work.value !== null && `${Math.round(work.value * 100)}%`}
+          {t(work.label)} {work.value !== null && `${Math.round(work.value * 100)}%`} {work.detail}
         </span>
         <progress max={1} value={work.value ?? undefined} aria-label={t(work.label)} />
         <button type="button" className="btn btn-small media-cancel" onClick={cancel}>
@@ -84,7 +87,7 @@ export function WorkStatus({ state }: { state: Pick<ReturnType<typeof useWork>, 
 export function ResultActions({ image, use }: { image: SourceImage; use: TextKey }) {
   const t = useT();
   const go = (mode?: AppMode, tab?: 'fractals' | 'styles') => () => {
-    sendTo(image, mode);
+    void sendTo(image, mode);
     if (tab) useUi.getState().set({ backgroundTab: tab });
   };
   return (
@@ -157,16 +160,7 @@ export function NumberField({
   return (
     <label className="bg-field gif-number">
       <span>{label}</span>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={value || (blank === undefined ? 0 : '')}
-        placeholder={blank}
-        aria-label={label}
-        onChange={(e) => onChange(Math.min(max, Math.max(0, Number(e.target.value) || 0)))}
-      />
+      <NumberInput value={value} min={min} max={max} step={step} blank={blank} aria-label={label} onChange={onChange} />
     </label>
   );
 }

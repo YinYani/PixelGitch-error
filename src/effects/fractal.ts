@@ -6,7 +6,7 @@ import { hash } from '../fractals/core';
 import { arrivalTimes } from '../fractals/growth';
 import { theta } from '../fractals/series';
 import { quaternionSolid, renderSolid } from '../fractals/solids';
-import { motion } from './anim';
+import { motion, type Motion } from './anim';
 import type { EffectDef, EffectFn, Img, Params } from './types';
 import { clamp01, cloneImg, createImg, lum, mirror01, num } from './util';
 
@@ -118,7 +118,9 @@ const orbitBloom: EffectFn = (src, p, ctx) => {
   ]);
   const cr = c0 + 0.05 * m.wave() + 0.012 * m.fast(),
     ci = c1 + 0.09 * m.pulse();
-  const depth = Math.round(num(p.depth, 9, 2, 24));
+  const depth = Math.round(num(p.depth, 9, 2, 16));
+  // The more copies are asked for, the more each one lets the next through.
+  const cover = Math.min(0.95, 0.85 * Math.sqrt(9 / depth));
   const zoom = (1.75 - num(p.zoom, 30, 0, 100) * 0.0135) / m.scale;
   const { half, cx, cy } = plane(src);
   const wide = cx / half,
@@ -147,7 +149,7 @@ const orbitBloom: EffectFn = (src, p, ctx) => {
       const k = Math.min(1, edge * 9) * left;
       const c = Math.min(0.6, n * 0.07);
       lay(o, q[0] * (1 - c) + r * c, q[1] * (1 - c) + g * c, q[2] * (1 - c) + b * c, q[3], k);
-      left *= 1 - Math.min(1, edge * 9) * (q[3] / 255) * 0.85;
+      left *= 1 - Math.min(1, edge * 9) * (q[3] / 255) * cover;
     }
   });
 };
@@ -423,9 +425,11 @@ const hilbertStream: EffectFn = (src, p, ctx) => {
   if (power <= 0) return cloneImg(src);
   const m = motion(ctx.anim);
   const glow = strength(p, 'glow');
-  const n = 2 ** Math.max(2, Math.min(7, Math.round(num(p.depth, 5, 3, 7) - Math.log2(m.scale))));
+  // The maze is at least as big as the picture; between two sizes a part of it stays outside.
+  const size = Math.max(1, Math.min(9, num(p.depth, 5, 3, 7) - Math.log2(m.scale)));
+  const n = 2 ** Math.ceil(size);
   const { width: w, height: h } = src;
-  const cell = Math.max(w, h) / n;
+  const cell = Math.max(w, h) / 2 ** size;
   const run = m.travel(TAU, 2);
   const phase = createRng(`${ctx.seed}::hilbert`).range(0, TAU);
   const waves = Math.max(2, n / 6);
@@ -514,7 +518,7 @@ const lyapunovTide: EffectFn = (src, p, ctx) => {
     // Order glows, chaos burns the picture dark.
     const k = mix * (e < 0 ? 0.25 + 0.6 * order : Math.min(0.85, 0.3 + e));
     lay(o, r + o[0] * 0.25, g + o[1] * 0.25, bl + o[2] * 0.25, o[3], k);
-    if (o[3] > 0) shine(o, 255, 235, 250, clamp01((order - 0.62) * 2.4) * glow * (o[3] / 255));
+    if (o[3] > 0) shine(o, 255, 235, 250, clamp01((order - 0.2) * 1.6) * glow * (o[3] / 255));
   });
 };
 
@@ -528,7 +532,7 @@ const kleinianMirrors: EffectFn = (src, p, ctx) => {
     b = rng.range(-0.09, 0.09) + 0.035 * m.fast();
   // z → z + 2 is one of the generators: sliding by two units is a closed loop.
   const slide = m.travel(2, 1);
-  const depth = Math.round(num(p.depth, 14, 3, 40));
+  const depth = Math.round(num(p.depth, 8, 1, 8));
   const zoom = (0.95 - num(p.zoom, 30, 0, 100) * 0.0075) / m.scale;
   const glow = strength(p, 'glow');
   const { half, cx, cy } = plane(src);
@@ -738,27 +742,57 @@ const quaternionPearl: EffectFn = (src, p, ctx) => {
   });
 };
 
+type Clifford = readonly [a: number, b: number, c: number, d: number];
+
+const swarmAt = ([a, b, c, d]: Clifford, m: Motion): Clifford => [
+  a + 0.16 * m.wave(),
+  b + 0.24 * m.pulse(),
+  c + 0.12 * m.wave(1.3),
+  d + 0.05 * m.fast(),
+];
+
+const SWARM_FLOCKS = 48;
+const SWARM_SPREAD = 0.09;
+
+const swarmStarts = new Map<number, Clifford>();
+
+/** A starting shape that stays a cloud on its whole way: some shapes shrink to a few points for a moment. */
+function swarmStart(seed: number): Clifford {
+  const known = swarmStarts.get(seed);
+  if (known) return known;
+  const rng = createRng(`${seed}::swarm`);
+  const way = [0.3, 0.6, 1].flatMap((amount) => Array.from({ length: 24 }, (_, i) => motion({ turns: i / 24, amount, freq: 2, scale: 1 })));
+  let best: Clifford = [1.7, 1.7, 0.6, 1.2];
+  let most = -1;
+  for (let i = 0; i < 60 && most <= 320; i++) {
+    const start: Clifford = [
+      rng.range(1.4, 2) * (rng.next() < 0.5 ? -1 : 1),
+      rng.range(1.4, 2) * (rng.next() < 0.5 ? -1 : 1),
+      rng.range(-1.1, 1.1),
+      rng.range(-1.1, 1.1),
+    ];
+    let least = Infinity;
+    for (const m of way) {
+      least = Math.min(least, cliffordSpread(...swarmAt(start, m)));
+      if (least <= most) break;
+    }
+    if (least > most) {
+      most = least;
+      best = start;
+    }
+  }
+  if (swarmStarts.size > 60) swarmStarts.clear();
+  swarmStarts.set(seed, best);
+  return best;
+}
+
 /** The picture dissolves into a swarm of points that lives on a Clifford attractor. */
 const attractorSwarm: EffectFn = (src, p, ctx) => {
   const mix = strength(p, 'mix');
   if (mix <= 0) return cloneImg(src);
   const m = motion(ctx.anim);
-  const rng = createRng(`${ctx.seed}::swarm`);
-  let a = 1.7,
-    b = 1.7,
-    c = 0.6,
-    d = 1.2;
-  for (let i = 0; i < 40; i++) {
-    a = rng.range(1.4, 2) * (rng.next() < 0.5 ? -1 : 1);
-    b = rng.range(1.4, 2) * (rng.next() < 0.5 ? -1 : 1);
-    c = rng.range(-1.1, 1.1);
-    d = rng.range(-1.1, 1.1);
-    if (cliffordSpread(a, b, c, d) > 320) break;
-  }
-  a += 0.16 * m.wave();
-  b += 0.24 * m.pulse();
-  c += 0.12 * m.wave(1.3);
-  d += 0.05 * m.fast();
+  const shape = swarmAt(swarmStart(ctx.seed), m);
+  let [a, b, c, d] = shape;
   const { width: w, height: h, data: s } = src;
   const { cx, cy } = plane(src);
   const count = Math.round(w * h * (0.4 + num(p.particles, 45, 0, 100) * 0.03));
@@ -768,7 +802,13 @@ const attractorSwarm: EffectFn = (src, p, ctx) => {
   // Each point brings the colour of the place it jumped from.
   let x = 0.1,
     y = 0.1;
+  const flock = Math.ceil((count + 40) / SWARM_FLOCKS);
   for (let i = 0; i < count + 40; i++) {
+    if (i % flock === 0) {
+      // Every flock follows a slightly different formula: where one of them freezes, the others go on.
+      const off = (i / flock / (SWARM_FLOCKS - 1) - 0.5) * SWARM_SPREAD;
+      [a, b, c, d] = [shape[0] + off, shape[1] - off, shape[2] + off * 0.6, shape[3] - off * 0.6];
+    }
     const nx = Math.sin(a * y) + c * Math.cos(a * x),
       ny = Math.sin(b * x) + d * Math.cos(b * y);
     const fx = cx + nx * kx,
@@ -826,10 +866,11 @@ const define = (id: string, label: EffectDef['label'], fn: EffectFn, params: Eff
   category: 'fractal',
   fn,
   params,
+  offAt: params[0].key,
 });
 
 export const FRACTAL_EFFECTS: EffectDef[] = [
-  define('orbitBloom', 'Blooming Patterns', orbitBloom, [MIX, { key: 'depth', label: 'Depth', min: 2, max: 24, value: 9 }, ZOOM]),
+  define('orbitBloom', 'Blooming Patterns', orbitBloom, [MIX, { key: 'depth', label: 'Depth', min: 2, max: 16, value: 9 }, ZOOM]),
   define('gasketLens', 'Glass Bubbles', gasketLens, [MIX, ZOOM, GLOW]),
   define('newtonShatter', 'Broken Glass', newtonShatter, [POWER, { key: 'roots', label: 'Pieces', min: 3, max: 8, value: 5 }, GLOW]),
   define('drosteSpiral', 'Endless Spiral', drosteSpiral, [
@@ -840,12 +881,7 @@ export const FRACTAL_EFFECTS: EffectDef[] = [
   define('carpetDive', 'Flight Through Squares', carpetDive, [{ ...MIX, value: 100 }, ZOOM, GLOW]),
   define('hilbertStream', 'Running Maze', hilbertStream, [POWER, { key: 'depth', label: 'Depth', min: 3, max: 7, value: 5 }, GLOW]),
   define('lyapunovTide', 'Tide', lyapunovTide, [MIX, FOLDS, GLOW]),
-  define('kleinianMirrors', 'Mirror Room', kleinianMirrors, [
-    MIX,
-    { key: 'depth', label: 'Depth', min: 3, max: 40, value: 14 },
-    ZOOM,
-    GLOW,
-  ]),
+  define('kleinianMirrors', 'Mirror Room', kleinianMirrors, [MIX, { key: 'depth', label: 'Depth', min: 1, max: 8, value: 8 }, ZOOM, GLOW]),
   define('edenFrost', 'Frost', edenFrost, [POWER, { key: 'crystals', label: 'Crystals', min: 1, max: 16, value: 6 }, GLOW]),
   define('thetaVeil', 'Veil of Light', thetaVeil, [{ ...MIX, value: 65 }, FOLDS, GLOW]),
   define('quaternionPearl', 'Pearl', quaternionPearl, [{ ...MIX, value: 100 }, { ...ZOOM, value: 40 }, GLOW]),

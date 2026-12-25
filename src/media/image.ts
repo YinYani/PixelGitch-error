@@ -1,4 +1,6 @@
 import { loadImageFile } from '../engine/source';
+import { fingerprint, usePictures } from '../store/pictures';
+import { openWork, workOf } from '../store/works';
 import { FIT, useUi, type AppMode, type SourceImage } from '../store/ui';
 import { sniff } from './sniff';
 import { runTask } from './queue';
@@ -91,9 +93,18 @@ export function pixelsToPng(img: {
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('memory'))), 'image/png'));
 }
 
-/** Makes `source` the picture of every tab and, if asked, opens one of them. */
-export function sendTo(source: SourceImage, mode?: AppMode): void {
+let turn = 0;
+
+/** Makes `source` the picture of every tab, with the settings that belong to it, and, if asked, opens one of the tabs. */
+export async function sendTo(source: SourceImage, mode?: AppMode): Promise<void> {
+  const mine = ++turn;
+  const id = await fingerprint(source.original);
+  const work = await workOf(id);
+  // Another picture was chosen meanwhile.
+  if (mine !== turn) return;
+  openWork(id, work, source);
   const set = useUi.getState().set;
   set({ source, loadError: null, view: FIT, ...(mode ? { mode } : {}) });
   if (mode === 'backgrounds') set({ overlay: true });
+  await usePictures.getState().remember(source);
 }

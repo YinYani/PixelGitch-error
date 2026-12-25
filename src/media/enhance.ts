@@ -17,6 +17,8 @@ export interface EnhanceSettings {
   /** 0..100; contrast, colour and brightness go from -100 to 100. */
   amount: Record<EnhanceStep, number>;
   upscale: UpscaleFactor;
+  /** What a moving picture is saved as; null = GIF for a GIF, WebP for the others. */
+  movie: 'gif' | 'webp' | null;
 }
 
 export const SIGNED_STEPS: EnhanceStep[] = ['contrast', 'color', 'brightness'];
@@ -39,6 +41,7 @@ export const defaultEnhance = (): EnhanceSettings => ({
   },
   amount: { jpeg: 50, denoise: 30, deblur: 40, lighting: 40, detail: 30, sharpen: 35, contrast: 15, color: 15, brightness: 10 },
   upscale: 1,
+  movie: null,
 });
 
 type Plane = Float32Array;

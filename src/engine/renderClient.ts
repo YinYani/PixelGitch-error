@@ -1,6 +1,7 @@
 import type { Img } from '../effects/types';
 import type { Settings } from '../store/settings';
-import { generateBackground, type BackgroundParams } from './background';
+import { generateBackground } from './background';
+import { drawBackground, type BackgroundJob } from './backgroundPool';
 import { renderPipeline, renderPipelineCached } from './pipeline';
 import { LatestWinsQueue } from './renderScheduler';
 import type { WorkerRequest, WorkerRequestInit, WorkerResponse } from './renderProtocol';
@@ -193,18 +194,19 @@ function sourceIdFor(src: Img): number {
   return id;
 }
 
-/** Renders a generated background off-thread when possible. */
-export async function renderBackgroundTask(width: number, height: number, params: BackgroundParams): Promise<RenderOutput> {
-  const w = ensureWorker();
-  if (w) {
+/** Renders a generated background off-thread when possible; null = stopped by its signal. */
+export async function renderBackgroundTask(job: BackgroundJob): Promise<RenderOutput | null> {
+  const { width, height, params } = job;
+  let t0 = performance.now();
+  if (!workerDisabled) {
     try {
-      const res = await workerRequest({ kind: 'background', width, height, params }, []);
-      return decodeResponse(res);
+      const data = await drawBackground(job);
+      return data && { width, height, data, ms: performance.now() - t0, renderer: 'worker' };
     } catch {
       // fall through to sync
     }
   }
-  const t0 = performance.now();
+  t0 = performance.now();
   const img = generateBackground(width, height, params);
   return syncOutput(img, t0);
 }
@@ -215,8 +217,8 @@ export function createPipelineQueue(): LatestWinsQueue<{ src: Img; settings: Set
 }
 
 /** Latest-wins queue for background preview requests. */
-export function createBackgroundQueue(): LatestWinsQueue<{ width: number; height: number; params: BackgroundParams }, RenderOutput> {
-  return new LatestWinsQueue(({ width, height, params }) => renderBackgroundTask(width, height, params));
+export function createBackgroundQueue(): LatestWinsQueue<BackgroundJob, RenderOutput | null> {
+  return new LatestWinsQueue(renderBackgroundTask);
 }
 
 /** Draws a render output into a canvas (2D context) and releases any ImageBitmap. */

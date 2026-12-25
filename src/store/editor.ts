@@ -4,6 +4,7 @@ import { defaultSettings, normalizeSettings, type Settings } from './settings';
 import { HYBRID_PRESETS, PRESETS } from './presets';
 import { loadUserPresets, persistUserPresets, type UserPreset } from './userPresets';
 import { EFFECTS } from '../effects/registry';
+import { registerPart } from './works';
 
 const HISTORY_LIMIT = 100;
 /** Slider drags on the same control within this window collapse into one undo step. */
@@ -34,9 +35,8 @@ interface EditorState {
   applyUserPreset: (name: string) => void;
   saveUserPreset: (name: string) => boolean;
   deleteUserPreset: (name: string) => void;
+  /** Everything back to the start: effects, parameters, distortion, seed. */
   reset: () => void;
-  /** Explicit alias: resets the whole transformation (effects, params, global, hybrid, seed). */
-  resetTransformation: () => void;
   undo: () => void;
   redo: () => void;
 }
@@ -178,7 +178,6 @@ export const useEditor = create<EditorState>((set, get) => {
       });
     },
     reset: () => commit(defaultSettings(), null),
-    resetTransformation: () => commit(defaultSettings(), null),
     undo: () => {
       const { past, future, settings } = get();
       if (!past.length) return;
@@ -190,4 +189,22 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ settings: future[0], past: [...past, settings], future: future.slice(1), lastKey: null, activePreset: null });
     },
   };
+});
+
+registerPart<Pick<EditorState, 'settings'> & Partial<Pick<EditorState, 'past' | 'future'>>>('editor', {
+  read: () => {
+    const { settings, past, future } = useEditor.getState();
+    return { settings, past, future };
+  },
+  write: (saved) =>
+    useEditor.setState({
+      settings: normalizeSettings(saved?.settings) ?? defaultSettings(),
+      past: saved?.past ?? [],
+      future: saved?.future ?? [],
+      activePreset: null,
+      lastKey: null,
+    }),
+  pass: ({ settings }) => ({ settings }),
+  slim: ({ settings }) => ({ settings }),
+  watch: (changed) => void useEditor.subscribe((now, old) => now.settings !== old.settings && changed()),
 });

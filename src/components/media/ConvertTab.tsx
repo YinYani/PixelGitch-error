@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react';
 import { useT, type TextKey } from '../../i18n';
-import { CAN_DPI, CAN_EXIF } from '../../media/metadata';
+import { CAN_DPI, CAN_EXIF, readExif } from '../../media/metadata';
 import {
   canBeLossless,
   canMove,
   convertImage,
   hasQuality,
+  settingsThatMatter,
   modeQuality,
   TARGETS,
   targetSize,
@@ -30,7 +32,10 @@ const MODES: { id: ConvertMode; label: TextKey }[] = [
 const NOTES: Record<Converted['notes'][number], TextKey> = {
   '16bit': 'This format keeps 8 bits per colour; the original has 16. PNG and TIFF keep all 16.',
   srgb: 'Very bright colours were fitted into ordinary ones: this format cannot keep them here.',
-  frame: 'Only the first frame was saved. For movement choose WebP.',
+  frame: 'This format does not move: only the first frame was saved. For movement choose WebP or GIF.',
+  frameOff: 'Only the first frame was saved: “Keep the movement” is off.',
+  frameLost: 'This browser could not take the animation apart: only the first frame was saved.',
+  timing: 'This format cannot repeat the speed exactly.',
   exif: 'This format cannot keep the camera data here.',
   dpi: 'This format does not store DPI.',
 };
@@ -41,6 +46,24 @@ function qualityText(db: number | null): TextKey {
   if (db >= 42) return 'Looks the same';
   if (db >= 34) return 'Very close';
   return db >= 28 ? 'Small differences' : 'Visible loss';
+}
+
+/** Whether the file carries camera data; null = not known yet. */
+function useHasExif(source: SourceImage | null): boolean | null {
+  const [found, setFound] = useState<{ of: SourceImage; exif: boolean } | null>(null);
+  useEffect(() => {
+    if (!source) return;
+    let live = true;
+    void source.original.arrayBuffer().then((data) => {
+      // Reading it out of a TIFF is not supported.
+      const exif = source.format !== 'tiff' && !!readExif(new Uint8Array(data));
+      if (live) setFound({ of: source, exif });
+    });
+    return () => {
+      live = false;
+    };
+  }, [source]);
+  return found && found.of === source ? found.exif : null;
 }
 
 export function ConvertTab({ source }: { source: SourceImage | null }) {
@@ -55,6 +78,8 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
     useMedia.getState().set({ convert: next });
   };
   const result = converted && converted.from === source ? converted.result : null;
+  const hasExif = useHasExif(source);
+  const matters = source ? settingsThatMatter(source, s) : { colorSpace: true, level: s.format === 'png' || s.format === 'avif' };
   const size = source ? targetSize(source, s) : null;
   const losesAlpha = !!source?.alpha && (s.format === 'jpeg' || !s.keepAlpha);
   const moves = !!source?.animated && canMove(source.format, s.format);
@@ -128,6 +153,15 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
             {t('Keep the movement')}
           </label>
         )}
+        {source?.animated && !moves && (
+          <p className="media-warning" data-testid="movement-warning">
+            {t(
+              s.format === 'webp' || s.format === 'gif'
+                ? 'This browser cannot take the animation apart: only the first frame will be saved.'
+                : 'This format does not move: only the first frame will be saved. For movement choose WebP or GIF.',
+            )}
+          </p>
+        )}
         <button type="button" className="btn btn-accent media-run" disabled={!source || !!state.work} onClick={run}>
           {t('Convert')}
         </button>
@@ -167,13 +201,13 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
             <input type="checkbox" checked={s.keepAspect} onChange={(e) => put({ keepAspect: e.target.checked })} />
             {t('Keep the proportions')}
           </label>
-          {s.format !== 'jpeg' && (
+          {source?.alpha && s.format !== 'jpeg' && (
             <label className="check">
               <input type="checkbox" checked={s.keepAlpha} onChange={(e) => put({ keepAlpha: e.target.checked })} />
               {t('Keep transparency')}
             </label>
           )}
-          {(s.format === 'png' || s.format === 'avif') && (
+          {matters.level && (
             <NumberField
               label={t('Packing effort, 1–9')}
               value={s.level}
@@ -183,27 +217,31 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
               onChange={(level) => put({ level })}
             />
           )}
-          <label className="bg-field">
-            <span>{t('Colour space')}</span>
-            <select
-              aria-label={t('Colour space')}
-              value={s.colorSpace}
-              onChange={(e) => put({ colorSpace: e.target.value as ConvertSettings['colorSpace'] })}
-            >
-              <option value="keep">{t('As in the original')}</option>
-              <option value="srgb">sRGB</option>
-              <option value="display-p3">Display P3</option>
-            </select>
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={s.metadata}
-              disabled={!CAN_EXIF.includes(s.format)}
-              onChange={(e) => put({ metadata: e.target.checked })}
-            />
-            {t('Keep camera data (place, date)')}
-          </label>
+          {matters.colorSpace && (
+            <label className="bg-field">
+              <span>{t('Colour space')}</span>
+              <select
+                aria-label={t('Colour space')}
+                value={s.colorSpace}
+                onChange={(e) => put({ colorSpace: e.target.value as ConvertSettings['colorSpace'] })}
+              >
+                <option value="keep">{t('As in the original')}</option>
+                <option value="srgb">sRGB</option>
+                <option value="display-p3">Display P3</option>
+              </select>
+            </label>
+          )}
+          {CAN_EXIF.includes(s.format) && (
+            <label className="check" title={hasExif === false ? t('This picture has no camera data.') : undefined}>
+              <input
+                type="checkbox"
+                checked={s.metadata}
+                disabled={hasExif === false}
+                onChange={(e) => put({ metadata: e.target.checked })}
+              />
+              {t('Keep camera data (place, date)')}
+            </label>
+          )}
           {CAN_DPI.includes(s.format) && (
             <NumberField label="DPI" value={s.dpi} min={1} max={2400} blank={t('Do not write')} onChange={(dpi) => put({ dpi })} />
           )}
@@ -217,6 +255,7 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
             data-db={result.quality ?? 'none'}
             data-size={result.blob.size}
             data-animated={result.image.animated}
+            data-frames={result.movement?.after.frames}
           >
             <table className="media-table">
               <thead>
@@ -249,6 +288,14 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
                     {change}%)
                   </td>
                 </tr>
+                {result.movement && (
+                  <tr data-testid="convert-frames">
+                    <th>{t('Frame count')}</th>
+                    {[result.movement.before, result.movement.after].map((m, i) => (
+                      <td key={i}>{m ? `${m.frames}${m.ms ? ` (${(m.ms / 1000).toFixed(2)} ${t('s')})` : ''}` : '?'}</td>
+                    ))}
+                  </tr>
+                )}
                 <tr>
                   <th>{t('Quality')}</th>
                   <td>100%</td>

@@ -48,6 +48,8 @@ interface HybridInfluence {
   coupling: number;
 }
 
+const plainSharpness = (h: number) => 2.2 + 3.5 * h;
+
 /** Deterministic closed-form master influence. */
 function hybridInfluence(h: number, curves?: HybridCurves): HybridInfluence {
   const hn = clamp01(Number.isFinite(h) ? h : 0);
@@ -59,7 +61,7 @@ function hybridInfluence(h: number, curves?: HybridCurves): HybridInfluence {
     angleShift: hn * 1.15,
     maskActivation: 0.55 + 0.65 * hn,
     threshold: 0.68 - 0.42 * hn,
-    sharpness: 2.2 + 3.5 * hn,
+    sharpness: plainSharpness(hn),
     asymmetry: 0.35 + 0.9 * hn,
     colorCoupling: 0.15 + 0.85 * hn,
     warpAmount: 0.1 * hn,
@@ -273,6 +275,8 @@ export const hybridTransform: EffectFn = (src, p, ctx) => {
   const mWarp = master.warpAmount;
   const mThreshold = master.threshold;
   const mSharp = master.sharpness;
+  // How much the user's curve sharpens the breaks; 1 = as designed.
+  const sharper = mSharp / plainSharpness(h);
   const mActivate = master.maskActivation;
   const mAsym = master.asymmetry;
   const mColorCoupling = master.colorCoupling;
@@ -314,8 +318,8 @@ export const hybridTransform: EffectFn = (src, p, ctx) => {
       const bandSignal = B + 0.25 * asymTerm;
       const m = clamp01((bandSignal - thresh) * mSharp * mActivate + 0.5);
       const mBlock = m * (1 - 0.55 * dMask);
-      const mColor = clamp01((F2 - 0.48 + 0.2 * asymTerm) * (1.8 + 2.6 * h) + 0.5);
-      const shard = clamp01((F2 - 0.53 - 0.16 * asymTerm) * (2.4 + 3.2 * h) + 0.5);
+      const mColor = clamp01((F2 - 0.48 + 0.2 * asymTerm) * (1.8 + 2.6 * h) * sharper + 0.5);
+      const shard = clamp01((F2 - 0.53 - 0.16 * asymTerm) * (2.4 + 3.2 * h) * sharper + 0.5);
 
       // Spatial transformation: Perlin drift + organic flow + nonlinear vortex.
       const flow = v * flowRate + F * 1.35 + h * 0.65;

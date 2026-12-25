@@ -54,7 +54,12 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   const t0 = performance.now();
   try {
     if (req.kind === 'background') {
-      const img = generateBackground(req.width, req.height, req.params);
+      const img = generateBackground(req.width, req.height, req.params, undefined, req.rows);
+      if (req.rows) {
+        const buffer = img.data.buffer as ArrayBuffer;
+        scope.postMessage({ id: req.id, ok: true, width: img.width, height: img.height, ms: performance.now() - t0, buffer }, [buffer]);
+        return;
+      }
       respond(req.id, img, performance.now() - t0);
       return;
     }

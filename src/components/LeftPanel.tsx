@@ -47,9 +47,10 @@ export function LeftPanel({ className = '', onClose }: LeftPanelProps) {
 
   return (
     <aside className={`panel panel-left ${className}`}>
-      <UploadZone />
+      <UploadZone save="editor" firstFrame />
       <section className="panel-section">
         <h2>{t('Effects')}</h2>
+        <p className="hint">{t('Effects work one after another, from the first group to the last.')}</p>
         <nav className="categories">
           {CATEGORIES.map((c) => {
             const list = EFFECTS.filter((e) => e.category === c.id);

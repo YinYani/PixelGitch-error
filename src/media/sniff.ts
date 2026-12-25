@@ -22,8 +22,8 @@ function sniffPng(b: Uint8Array): Sniffed {
   return { format: 'png', bitDepth: b[24] === 16 ? 16 : 8, animated };
 }
 
-/** More than one image block. */
-function gifMoves(b: Uint8Array): boolean {
+/** Image blocks of a GIF; an incomplete file gives those that are there. */
+function gifFrames(b: Uint8Array): number {
   const table = (flags: number) => (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
   let at = 13 + table(b[10]);
   let frames = 0;
@@ -37,12 +37,26 @@ function gifMoves(b: Uint8Array): boolean {
       at++;
       skipBlocks();
     } else if (marker === 0x2c) {
-      if (++frames > 1) return true;
+      frames++;
       at += 9 + table(b[at + 8]) + 1;
       skipBlocks();
     } else break;
   }
-  return false;
+  return frames;
+}
+
+/** Frames really present in a GIF, PNG or WebP file; other formats are not counted here. */
+export function countFrames(b: Uint8Array): number {
+  const format = sniff(b)?.format;
+  if (format === 'gif') return gifFrames(b);
+  let n = 0;
+  if (format === 'png') {
+    for (let at = 8; at + 8 <= b.length; at += 12 + u32(b, at)) if (ascii(b, at + 4, 4) === 'fcTL') n++;
+  } else if (format === 'webp') {
+    const size = (at: number) => b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24);
+    for (let at = 12; at + 8 <= b.length; at += 8 + ((size(at + 4) + 1) & ~1)) if (ascii(b, at, 4) === 'ANMF') n++;
+  }
+  return Math.max(1, n);
 }
 
 function tiffDepth(b: Uint8Array): number {
@@ -70,7 +84,7 @@ export function sniff(b: Uint8Array): Sniffed | null {
   if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') {
     return { format: 'webp', bitDepth: 8, animated: ascii(b, 12, 4) === 'VP8X' && (b[20] & 2) !== 0 };
   }
-  if (ascii(b, 0, 4) === 'GIF8') return { format: 'gif', bitDepth: 8, animated: gifMoves(b) };
+  if (ascii(b, 0, 4) === 'GIF8') return { format: 'gif', bitDepth: 8, animated: gifFrames(b) > 1 };
   if (ascii(b, 4, 4) === 'ftyp') {
     const brands = ascii(b, 8, Math.min(64, Math.max(0, u32(b, 0) - 8)));
     if (/avif|avis/.test(brands)) return { format: 'avif', bitDepth: 8, animated: brands.startsWith('avis') };

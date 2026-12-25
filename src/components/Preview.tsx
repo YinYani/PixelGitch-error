@@ -45,37 +45,32 @@ export function Preview() {
     c.getContext('2d', { colorSpace: preview.colorSpace })!.putImageData(preview, 0, 0);
   }, [preview]);
 
-  // Re-render from the untouched preview copy on every settings change, at most
-  // once per frame. Rendering runs in the worker (latest-wins queue drops stale
-  // frames) with a synchronous fallback when workers are unavailable.
+  // Re-render from the untouched preview copy on every settings change. Rendering
+  // runs in the worker (the latest-wins queue drops waiting frames) with a
+  // synchronous fallback when workers are unavailable.
+  const previewRef = useRef(preview);
   useEffect(() => {
-    const c = afterRef.current;
-    if (!c || !preview) return;
-    let cancelled = false;
-    const raf = requestAnimationFrame(() => {
-      if (!queueRef.current) queueRef.current = createPipelineQueue();
-      void queueRef.current
-        .submit({ src: preview, settings })
-        .then((out) => {
-          if (cancelled || !out) return;
-          const canvas = afterRef.current;
-          if (!canvas) {
-            out.bitmap?.close?.();
-            return;
-          }
-          drawRenderOutput(canvas, out);
-          canvas.dataset.renders = String(Number(canvas.dataset.renders ?? 0) + 1);
-          canvas.dataset.renderer = out.renderer;
-        })
-        .catch(() => {
-          // The client itself falls back to synchronous rendering; a rejection
-          // here would mean the fallback also failed, so leave the last frame.
-        });
-    });
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
-    };
+    previewRef.current = preview;
+    if (!preview) return;
+    if (!queueRef.current) queueRef.current = createPipelineQueue();
+    void queueRef.current
+      .submit({ src: preview, settings })
+      .then((out) => {
+        if (!out) return;
+        const canvas = afterRef.current;
+        // While a slider moves, slightly older settings are shown rather than nothing.
+        if (!canvas || previewRef.current !== preview) {
+          out.bitmap?.close?.();
+          return;
+        }
+        drawRenderOutput(canvas, out);
+        canvas.dataset.renders = String(Number(canvas.dataset.renders ?? 0) + 1);
+        canvas.dataset.renderer = out.renderer;
+      })
+      .catch(() => {
+        // The client itself falls back to synchronous rendering; a rejection
+        // here would mean the fallback also failed, so leave the last frame.
+      });
   }, [preview, settings]);
 
   const [zoomRef, zoom] = useZoom({
@@ -183,14 +178,11 @@ export function Preview() {
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          loadFile(e.dataTransfer.files[0]);
+          void loadFile(e.dataTransfer.files);
         }}
       >
         {preview ? (
-          <div
-            className={`stage zoom-frame${magnified ? ' is-magnified' : ''}`}
-            style={zoom.frame}
-          >
+          <div className={`stage zoom-frame${magnified ? ' is-magnified' : ''}`} style={zoom.frame}>
             <canvas ref={beforeRef} className="layer" data-testid="before-canvas" />
             <img src={source!.image.src} alt="" className="layer" data-testid="before-image" draggable={false} />
             <canvas

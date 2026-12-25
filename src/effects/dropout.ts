@@ -1,6 +1,6 @@
 import { hash2 } from '../engine/prng';
-import { motion } from './anim';
-import { cells, clouds, ease, look, row } from './kit';
+import { motion, type Motion } from './anim';
+import { brightnessAt, cells, clouds, ease, look, row } from './kit';
 import type { Ctx, EffectFn, Img, Params } from './types';
 import { cloneImg, createImg, num } from './util';
 
@@ -27,7 +27,7 @@ function bitSetup(src: Img, p: Params, ctx: Ctx) {
     live,
     amount: num(p.amount, 40, 0, 100) / 100,
     /** Share of the damage that stays visible. */
-    keep: 1 - 0.6 * (num(p.balance, 50, 0, 100) / 100),
+    keep: 1 - 0.9 * (num(p.balance, 50, 0, 100) / 100) ** 1.6,
     colOf: Int32Array.from({ length: w }, (_, x) => Math.min(cols - 1, Math.floor(((x + 0.5) / w) * cols))),
     rowOf: Int32Array.from({ length: h }, (_, y) => Math.min(rows - 1, Math.floor(((y + 0.5) / h) * rows))),
   };
@@ -378,7 +378,7 @@ export const bitPages: EffectFn = (src, p, ctx) => {
       const was = 0.299 * or + 0.587 * og + 0.114 * ob;
       const now = 0.299 * r + 0.587 * g + 0.114 * b;
       const wild = ease((Math.abs(now - was) - 34) / 90);
-      const pull = balance * (0.16 + 0.72 * wild);
+      const pull = Math.min(1, balance * (0.32 * balance + 0.72 * wild));
       d[i] = r + (or - r) * pull;
       d[i + 1] = g + (og - g) * pull;
       d[i + 2] = b + (ob - b) * pull;
@@ -387,6 +387,14 @@ export const bitPages: EffectFn = (src, p, ctx) => {
   }
   return out;
 };
+
+/** Length of a tail in pixels. */
+export const trailLength = (p: Params, ctx: Ctx, m: Motion): number =>
+  p.length * ctx.scale * ctx.g * m.scale * Math.max(0, 1 + 0.6 * m.wave() + 0.3 * m.fast());
+
+/** Pixels brighter than this leave tails. It follows the picture, so that dark ones have tails too. */
+export const trailThreshold = (src: Img, p: Params, m: Motion): number =>
+  brightnessAt(src, 0.25 + 0.75 * (p.threshold / 255) ** 1.5) + 30 * m.fast();
 
 interface Smear {
   /** Tails run down instead of to the right. */
@@ -407,11 +415,11 @@ const smear =
     const out = cloneImg(src);
     const m = motion(ctx.anim);
     const size = Math.max(1, 4 * ctx.scale);
-    const len = (p.length * ctx.scale * ctx.g * m.scale * Math.max(0, 1 + 0.8 * m.wave())) / size;
+    const len = trailLength(p, ctx, m) / size;
     if (len * size <= 0.5) return out;
     const d = out.data;
     const g = cells(src, size);
-    const thr = p.threshold + 50 * m.fast(2);
+    const thr = trailThreshold(src, p, m);
     const phase = m.travel(Math.PI * 2, 3);
     const k = (Math.PI * 2) / Math.max(4, len * 0.6);
     const lines = kind.down ? g.cols : g.rows,

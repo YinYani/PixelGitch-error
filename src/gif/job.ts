@@ -1,97 +1,67 @@
 import type { Img } from '../effects/types';
 import { decodeGif } from './decode';
-import { encodeGif, type GifOptions } from './encode';
+import { encodeFrame, frameColors, GIF_TRAILER, gifHeader, type GifOptions, type RGB } from './encode';
 import type { Layer } from './layers';
-import { changedShare, renderFrame, stillLayers } from './render';
+import { checkLayer, LayerCache, renderFrame, type LayerCheck } from './render';
 
-/** Upper bound for the raw frames held in memory at once. */
-const MEMORY_LIMIT = 384 * 1024 * 1024;
-
-export interface FrameRequest {
+interface Moment {
   base: Img;
   layers: Layer[];
   seed: number;
-  frames: number;
+  /** Loop time, 0..1. */
+  t: number;
 }
 
-export interface GifRequest extends FrameRequest {
-  gif: GifOptions;
-}
-
-export interface GifReport {
-  frames: number;
-  distinct: number;
-  durationMs: number;
-  loopCount: number | null;
-  /** Largest share of pixels any decoded frame differs from the first one. */
-  motion: number;
-}
-
-export type JobRequest = ({ kind: 'preview' } & FrameRequest) | ({ kind: 'export' } & GifRequest);
-
-export type JobEvent =
-  | { type: 'frame'; index: number; img: Img }
-  | { type: 'progress'; value: number }
-  | { type: 'still'; uids: string[] }
-  | { type: 'gif'; bytes: Uint8Array<ArrayBuffer>; report: GifReport }
-  | { type: 'done' }
-  | { type: 'error'; message: string };
-
-export function checkMemory(width: number, height: number, frames: number): void {
-  if (width * height * 4 * frames > MEMORY_LIMIT) throw new Error('memory');
-}
-
-/** Reads the exported file back and measures what is actually in it. */
-function inspectGif(bytes: Uint8Array): GifReport {
-  const gif = decodeGif(bytes);
-  const first = gif.frames[0];
-  const seen = new Set<string>();
-  let motion = 0;
-  for (const frame of gif.frames) {
-    let hash = 2166136261;
-    for (let i = 0; i < frame.data.length; i++) hash = Math.imul(hash ^ frame.data[i], 16777619);
-    seen.add(String(hash >>> 0));
-    motion = Math.max(motion, changedShare(first, frame));
-  }
-  return {
-    frames: gif.frames.length,
-    distinct: seen.size,
-    durationMs: gif.delays.reduce((a, b) => a + b, 0),
-    loopCount: gif.loopCount,
-    motion,
+/** Work small enough to be shared between several workers. */
+export interface Tasks {
+  /** `key` names the base picture; with it the layers are kept for the next time. */
+  frame: { ask: Moment & { key?: string }; answer: Img };
+  check: { ask: { base: Img; layer: Layer; seed: number }; answer: LayerCheck | null };
+  colors: { ask: Moment & { matte: GifOptions['matte'] }; answer: ReturnType<typeof frameColors> };
+  gif: {
+    ask: Moment & { options: Pick<GifOptions, 'quality' | 'matte'>; delay: number; palette: RGB[] | null };
+    /** `broken`: layers that could not be drawn, uid → reason. */
+    answer: { bytes: Uint8Array<ArrayBuffer>; hash: number; broken: [string, string][] };
   };
 }
+export type TaskKind = keyof Tasks;
+export type TaskRequest = { [K in TaskKind]: { kind: K; ask: Tasks[K]['ask'] } }[TaskKind];
 
-/**
- * Runs a preview or export job. `emit` may return a promise, which lets the
- * main-thread fallback yield to the browser between frames.
- */
-export async function runJob(req: JobRequest, emit: (e: JobEvent) => void | Promise<void>): Promise<void> {
-  const { base, layers, seed, frames } = req;
-  checkMemory(base.width, base.height, frames);
-  const rendered: Img[] = [];
-  for (let i = 0; i < frames; i++) {
-    const img = renderFrame(base, layers, i / frames, seed);
-    if (req.kind === 'preview') await emit({ type: 'frame', index: i, img });
-    else {
-      rendered.push(img);
-      await emit({ type: 'progress', value: ((i + 1) / frames) * 0.7 });
-    }
+const cache = new LayerCache(48 * 1024 * 1024);
+
+/** Reads the frame back and sums up what is really in it. */
+function verify(frame: Uint8Array, width: number, height: number): number {
+  const head = gifHeader(width, height, { loop: false, loopCount: 0 });
+  const file = new Uint8Array(head.length + frame.length + 1);
+  file.set(head);
+  file.set(frame, head.length);
+  file.set(GIF_TRAILER, head.length + frame.length);
+  const { frames } = decodeGif(file);
+  if (frames.length !== 1) throw new Error('a frame could not be read back');
+  let hash = 2166136261;
+  for (const v of frames[0].data) hash = Math.imul(hash ^ v, 16777619);
+  return hash >>> 0;
+}
+
+/** `part` hears how much of the task is done, 0..1. */
+export function runTask(req: TaskRequest, part?: (share: number) => void): { answer: Tasks[TaskKind]['answer']; transfer: Transferable[] } {
+  if (req.kind === 'check') {
+    const { base, layer, seed } = req.ask;
+    return { answer: checkLayer(base, layer, seed), transfer: [] };
   }
-  if (req.kind === 'preview') {
-    await emit({ type: 'still', uids: stillLayers(base, layers, seed) });
-    await emit({ type: 'done' });
-    return;
-  }
-  let reported = 0;
-  const bytes = encodeGif(rendered, req.gif, (done) => {
-    // encodeGif is synchronous; a worker still delivers these messages live.
-    if (done > reported) {
-      reported = done;
-      void emit({ type: 'progress', value: 0.7 + (done / frames) * 0.3 });
-    }
+  const { base, layers, seed, t } = req.ask;
+  const key = req.kind === 'frame' ? req.ask.key : undefined;
+  const broken: [string, string][] = [];
+  const img = renderFrame(base, layers, t, seed, {
+    kept: key === undefined ? undefined : { cache, base: key },
+    onLayer: part,
+    onBroken: (l, reason) => broken.push([l.uid, reason]),
   });
-  const report = inspectGif(bytes);
-  if (report.frames !== frames) throw new Error('Exported GIF failed verification');
-  await emit({ type: 'gif', bytes, report });
+  if (req.kind === 'frame') return { answer: img, transfer: [img.data.buffer as ArrayBuffer] };
+  if (req.kind === 'colors') {
+    const found = frameColors(img, req.ask.matte);
+    return { answer: found, transfer: [found.count.buffer, found.sums.buffer] };
+  }
+  const bytes = encodeFrame(img, req.ask.options, req.ask.delay, req.ask.palette);
+  return { answer: { bytes, hash: verify(bytes, img.width, img.height), broken }, transfer: [bytes.buffer] };
 }

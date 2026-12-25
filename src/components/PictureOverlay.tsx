@@ -1,5 +1,7 @@
 import { useT } from '../i18n';
 import { useUi } from '../store/ui';
+import { Slider } from './Slider';
+import { FirstFrameNote } from './UploadZone';
 
 /** Where the picture goes on a background of w × h: centred, whole, at the chosen size. */
 function overlayRect(w: number, h: number, pw: number, ph: number, size: number) {
@@ -48,21 +50,8 @@ export function OverlayControl() {
         <input type="checkbox" checked={overlay} onChange={(e) => set({ overlay: e.target.checked })} />
         {t('Put my picture on top')}
       </label>
-      {overlay && (
-        <label className="bg-field">
-          <span>
-            {t('Picture size, %')} {overlaySize}
-          </span>
-          <input
-            type="range"
-            min={10}
-            max={100}
-            value={overlaySize}
-            aria-label={t('Picture size, %')}
-            onChange={(e) => set({ overlaySize: Number(e.target.value) })}
-          />
-        </label>
-      )}
+      {overlay && <FirstFrameNote />}
+      {overlay && <Slider label={t('Picture size, %')} value={overlaySize} min={10} max={100} onChange={(v) => set({ overlaySize: v })} />}
     </section>
   );
 }

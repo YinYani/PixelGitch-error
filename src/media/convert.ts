@@ -1,13 +1,16 @@
 import type { Img } from '../effects/types';
+import { hexToRgb } from '../engine/colorText';
+import { fileStem } from '../engine/export';
 import { readPixels } from '../engine/source';
 import type { SourceImage } from '../store/ui';
+import { convertAnimation, readMovement, type Movement } from './animation';
 import { animatedWebpArgs, deepArgs } from './ffmpegArgs';
 import { Cancelled, runFfmpeg, type FfmpegEvents } from './ffmpeg';
 import { openImage } from './image';
 import { CAN_DPI, CAN_EXIF, readExif, writeInfo, type Bytes } from './metadata';
 import { runTask, type Running } from './queue';
 import { withPixels } from './resample';
-import type { ImageFormat } from './sniff';
+import { countFrames, type ImageFormat } from './sniff';
 
 export type TargetFormat = 'png' | 'jpeg' | 'webp' | 'avif' | 'tiff' | 'gif';
 export const TARGETS: TargetFormat[] = ['png', 'jpeg', 'webp', 'avif', 'tiff', 'gif'];
@@ -63,7 +66,29 @@ export const modeQuality = (mode: ConvertMode, format: TargetFormat): number =>
 const ALWAYS_LOSSLESS: TargetFormat[] = ['png', 'tiff'];
 export const canBeLossless = (f: TargetFormat) => f !== 'jpeg' && f !== 'gif';
 export const hasQuality = (f: TargetFormat) => f === 'jpeg' || f === 'webp' || f === 'avif';
-export const canMove = (from: ImageFormat, to: TargetFormat) => (from === 'gif' || from === 'png') && to === 'webp';
+/** Formats that hold a movement; the browser takes the source apart, for GIF and PNG FFmpeg can do it too. */
+export const canMove = (from: ImageFormat, to: TargetFormat) =>
+  (to === 'webp' || to === 'gif') && (typeof ImageDecoder !== 'undefined' || (to === 'webp' && (from === 'gif' || from === 'png')));
+
+/** These writers have no place for a colour profile, so the numbers must be sRGB. */
+const ONLY_SRGB: TargetFormat[] = ['avif', 'tiff', 'gif'];
+
+/** 16 bits per colour are kept by FFmpeg, which leaves the colours alone. */
+const keepsDepth = (source: SourceImage, s: ConvertSettings) =>
+  source.bitDepth === 16 && ALWAYS_LOSSLESS.includes(s.format) && (!source.alpha || s.keepAlpha) && source.colorSpace === 'srgb';
+
+const convertsMovement = (source: SourceImage, s: ConvertSettings) => source.animated && s.animate && canMove(source.format, s.format);
+
+const outputSpace = (source: SourceImage, s: ConvertSettings): PredefinedColorSpace => {
+  if (ONLY_SRGB.includes(s.format)) return 'srgb';
+  return s.colorSpace === 'keep' ? source.colorSpace : s.colorSpace;
+};
+
+/** Which of the finer settings change this file at all. */
+export const settingsThatMatter = (source: SourceImage, s: ConvertSettings) => ({
+  colorSpace: !ONLY_SRGB.includes(s.format) && !convertsMovement(source, s) && !keepsDepth(source, s),
+  level: s.format === 'avif' || (s.format === 'png' && (keepsDepth(source, s) || outputSpace(source, s) === 'srgb')),
+});
 
 export function targetSize(source: { width: number; height: number }, s: ConvertSettings): { width: number; height: number } {
   const ratio = source.width / source.height;
@@ -82,8 +107,10 @@ export interface Converted {
   image: SourceImage;
   /** dB against the source at the same size; Infinity = every pixel is the same; null = not comparable. */
   quality: number | null;
+  /** Frames of a moving picture before and after, read from both files. */
+  movement: { before: Movement | null; after: Movement } | null;
   /** What could not be done as asked. */
-  notes: ('16bit' | 'srgb' | 'frame' | 'exif' | 'dpi')[];
+  notes: ('16bit' | 'srgb' | 'frame' | 'frameOff' | 'frameLost' | 'timing' | 'exif' | 'dpi')[];
 }
 
 const EXTENSION: Record<TargetFormat, string> = { png: 'png', jpeg: 'jpg', webp: 'webp', avif: 'avif', tiff: 'tiff', gif: 'gif' };
@@ -102,8 +129,8 @@ export async function under<T>(signal: AbortSignal, running: Running<T>): Promis
   }
 }
 
-function flatten(img: Img, fill: string): Img {
-  const under = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
+export function flatten(img: Img, fill: string): Img {
+  const under = hexToRgb(fill);
   const data = new Uint8ClampedArray(img.data);
   for (let i = 0; i < data.length; i += 4) {
     const a = data[i + 3] / 255;
@@ -141,8 +168,8 @@ export async function convertImage(
   const inputName = `in.${source.format === 'jpeg' ? 'jpg' : source.format}`;
   const file = async (args: string[], output: string) =>
     (await runFfmpeg({ inputs: [{ name: inputName, data: source.original }], args, output }, signal, on))[0].data;
-  const name = `${source.name.replace(/\.[^.]+$/, '') || 'image'}.${EXTENSION[s.format]}`;
-  const finish = async (bytes: Bytes, compareWith: Img | null): Promise<Converted> => {
+  const name = `${fileStem(source.name)}.${EXTENSION[s.format]}`;
+  const finish = async (bytes: Bytes, compareWith: Img | null, movement: Converted['movement'] = null): Promise<Converted> => {
     const exif = s.metadata && source.format !== 'tiff' ? readExif(new Uint8Array(await source.original.arrayBuffer())) : null;
     if (exif && !CAN_EXIF.includes(s.format)) notes.push('exif');
     if (s.dpi && !CAN_DPI.includes(s.format)) notes.push('dpi');
@@ -155,29 +182,41 @@ export async function convertImage(
       compareWith && compareWith.width === image.width && compareWith.height === image.height
         ? await under(signal, runTask({ kind: 'compare', a: compareWith, b: readPixels(image.image, Infinity, compareWith.colorSpace) }))
         : null;
-    return { blob, image, quality: db, notes };
+    return { blob, image, quality: db, movement, notes };
   };
 
   if (source.animated) {
-    if (s.animate && canMove(source.format, s.format))
-      return finish(await file(animatedWebpArgs(inputName, quality, lossless, size.width, size.height, resize), 'out.webp'), null);
-    notes.push('frame');
+    const target = s.format;
+    if (!canMove(source.format, target)) notes.push(target === 'webp' || target === 'gif' ? 'frameLost' : 'frame');
+    else if (!s.animate) notes.push('frameOff');
+    else if (target === 'webp' || target === 'gif') {
+      const fill = s.keepAlpha ? null : s.fill;
+      let bytes = await convertAnimation(source, target, { ...size, fill, quality, lossless }, signal, (v) => on.progress?.('work', v));
+      if (signal.aborted) throw new Cancelled();
+      const own = !!bytes;
+      if (!bytes && target === 'webp' && (source.format === 'gif' || source.format === 'png'))
+        bytes = await file(animatedWebpArgs(inputName, quality, lossless, size.width, size.height, resize), 'out.webp');
+      if (bytes) {
+        const before = await readMovement(source.original, `image/${source.format}`);
+        const after = (await readMovement(new Blob([bytes]), `image/${target}`)) ?? { frames: countFrames(bytes), ms: 0 };
+        if (own && before && before.frames !== after.frames) throw new Error(`${after.frames} / ${before.frames} frames`);
+        if (before && after.ms && Math.abs(after.ms / before.ms - 1) > 0.05) notes.push('timing');
+        if (own && source.colorSpace !== 'srgb') notes.push('srgb');
+        return finish(bytes, null, { before, after });
+      }
+      notes.push('frameLost');
+    }
   }
   if (source.bitDepth === 16) {
-    const opaque = source.alpha && !s.keepAlpha;
-    if ((s.format === 'png' || s.format === 'tiff') && !opaque && source.colorSpace === 'srgb') {
+    if (keepsDepth(source, s) && (s.format === 'png' || s.format === 'tiff')) {
       const pixels = resize ? null : readPixels(source.image);
       return finish(await file(deepArgs(inputName, s.format, size.width, size.height, resize, s.level || 6), `out.${s.format}`), pixels);
     }
     notes.push('16bit');
   }
 
-  let colorSpace: PredefinedColorSpace = s.colorSpace === 'keep' ? source.colorSpace : s.colorSpace;
-  // These writers have no place for a colour profile, so the numbers must be sRGB.
-  if (colorSpace !== 'srgb' && ['avif', 'tiff', 'gif'].includes(s.format)) {
-    colorSpace = 'srgb';
-    notes.push('srgb');
-  }
+  const colorSpace = outputSpace(source, s);
+  if (colorSpace === 'srgb' && source.colorSpace !== 'srgb' && s.colorSpace !== 'srgb') notes.push('srgb');
   let img: Img = readPixels(source.image, Infinity, colorSpace);
   if (source.alpha && (!s.keepAlpha || s.format === 'jpeg')) img = flatten(img, s.fill);
   if (resize) img = await under(signal, runTask({ kind: 'resize', img, ...size }));

@@ -1,6 +1,6 @@
 import { hash2, mulberry32 } from '../engine/prng';
 import { motion } from './anim';
-import { trailsCrumble, trailsDashes, trailsDown, trailsRows } from './dropout';
+import { trailLength, trailsCrumble, trailsDashes, trailsDown, trailsRows, trailThreshold } from './dropout';
 import type { EffectFn } from './types';
 import { createImg, lum, pickVariant, smoothstep } from './util';
 
@@ -83,9 +83,9 @@ const trailsClassic: EffectFn = (src, p, ctx) => {
   const out = createImg(w, h);
   const d = out.data;
   const m = motion(ctx.anim);
-  const len = p.length * ctx.scale * ctx.g * m.scale * Math.max(0, 1 + 0.8 * m.wave());
+  const len = trailLength(p, ctx, m);
   const decay = len > 0.5 ? Math.exp(-1 / len) : 0;
-  const thr = p.threshold + 50 * m.fast(2);
+  const thr = trailThreshold(src, p, m);
   const phase = m.travel(Math.PI * 2, 3);
   const k = (Math.PI * 2) / Math.max(4, len * 0.6);
   for (let y = 0; y < h; y++) {

@@ -1,17 +1,17 @@
-import { runJob, type JobEvent, type JobRequest } from './job';
+import { runTask, type TaskRequest } from './job';
+import type { Reply } from './pool';
 
-/** One job per worker: cancelling is simply terminating it. */
 interface Scope {
-  onmessage: ((ev: MessageEvent<JobRequest>) => void) | null;
-  postMessage: (msg: JobEvent, transfer?: Transferable[]) => void;
+  onmessage: ((ev: MessageEvent<TaskRequest & { id: number }>) => void) | null;
+  postMessage: (msg: Reply, transfer?: Transferable[]) => void;
 }
 const scope = self as unknown as Scope;
 
-scope.onmessage = (ev) => {
-  void runJob(ev.data, (e) => {
-    const transfer = e.type === 'frame' ? [e.img.data.buffer as ArrayBuffer] : e.type === 'gif' ? [e.bytes.buffer] : [];
-    scope.postMessage(e, transfer);
-  }).catch((err: unknown) => {
-    scope.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) });
-  });
+scope.onmessage = ({ data }) => {
+  try {
+    const { answer, transfer } = runTask(data, (part) => scope.postMessage({ id: data.id, part }));
+    scope.postMessage({ id: data.id, answer }, transfer);
+  } catch (err) {
+    scope.postMessage({ id: data.id, error: err instanceof Error ? err.message : String(err) });
+  }
 };

@@ -94,8 +94,11 @@ const LOOKS: Record<Look, string> = {
 
 const num = (v: number) => String(+v.toFixed(3));
 
-/** `even`: most video codecs need even sides. */
-function filterChain(f: Filters, even: boolean): string[] {
+/** The thorough filter takes half a second for every picture, too long for the frames of a video. */
+const denoise = (amount: number, still: boolean) => (still ? `nlmeans=s=${num(1 + amount * 0.16)}:p=5:r=9` : `hqdn3d=${num(amount * 0.4)}`);
+
+/** `even`: most video codecs need even sides; `still`: one picture rather than many frames. */
+function filterChain(f: Filters, { even = false, still = false } = {}): string[] {
   const out: string[] = [];
   const { left, right, top, bottom } = f.crop;
   if (left || right || top || bottom) {
@@ -105,7 +108,7 @@ function filterChain(f: Filters, even: boolean): string[] {
   }
   if (f.rotate) out.push({ 90: 'transpose=1', 180: 'hflip,vflip', 270: 'transpose=2' }[f.rotate]);
   // Cleaning comes first and sharpening last, or noise would be sharpened too.
-  if (f.denoise) out.push(`hqdn3d=${num(f.denoise / 8)}`);
+  if (f.denoise) out.push(denoise(f.denoise, still));
   if (f.width || f.height) out.push(`scale=${f.width || -1}:${f.height || -1}:flags=lanczos`);
   if (f.brightness || f.contrast || f.saturation) {
     out.push(`eq=brightness=${num(f.brightness / 250)}:contrast=${num(1 + f.contrast / 100)}:saturation=${num(1 + f.saturation / 100)}`);
@@ -149,7 +152,8 @@ const videoCodec = (s: ToolSettings): string[] => {
         '-preset',
         s.careful ? 'medium' : 'veryfast',
         '-crf',
-        String(Math.round(40 - q * 26)),
+        // The careful preset looks better at the same number, so two more give the same look in a smaller file.
+        String(Math.round(40 - q * 26) + (s.careful ? 2 : 0)),
         '-pix_fmt',
         'yuv420p',
       ];
@@ -163,12 +167,15 @@ const soundCodec = (s: ToolSettings): string[] => {
   return ['-c:a', 'aac', ...rate];
 };
 
+/** Vorbis refuses a high bitrate for one channel; its quality scale works for any sound. */
+const vorbisQuality = (rate: number) => (rate <= 128 ? (rate - 64) / 16 : rate <= 256 ? (rate - 64) / 32 + 2 : 9);
+
 const AUDIO: Record<AudioFormat, (rate: number) => string[]> = {
   mp3: (r) => ['-c:a', 'libmp3lame', '-b:a', `${r}k`],
   wav: () => ['-c:a', 'pcm_s16le'],
   aac: (r) => ['-c:a', 'aac', '-b:a', `${r}k`],
   flac: () => ['-c:a', 'flac'],
-  ogg: (r) => ['-c:a', 'libvorbis', '-b:a', `${r}k`],
+  ogg: (r) => ['-c:a', 'libvorbis', '-q:a', num(vorbisQuality(r))],
 };
 
 function stillCodec(format: StillFormat, quality: number): string[] {
@@ -204,7 +211,7 @@ export function planTool(s: ToolSettings, files: string[], hasSound: boolean[] =
       const input = cut(s, files[0]);
       if (s.video === 'gif')
         return {
-          args: [...input, ...gifArgs([...rate, ...filterChain(s.filters, false)]), ...extra, 'out.gif'],
+          args: [...input, ...gifArgs([...rate, ...filterChain(s.filters)]), ...extra, 'out.gif'],
           output: 'out.gif',
           many: false,
         };
@@ -212,7 +219,15 @@ export function planTool(s: ToolSettings, files: string[], hasSound: boolean[] =
       const sound = s.mute ? ['-an'] : [...flag('-af', volume(s)), ...soundCodec(s)];
       const fast = s.video === 'mp4' || s.video === 'mov' ? ['-movflags', '+faststart'] : [];
       return {
-        args: [...input, ...flag('-vf', [...rate, ...filterChain(s.filters, true)]), ...videoCodec(s), ...sound, ...fast, ...extra, output],
+        args: [
+          ...input,
+          ...flag('-vf', [...rate, ...filterChain(s.filters, { even: true })]),
+          ...videoCodec(s),
+          ...sound,
+          ...fast,
+          ...extra,
+          output,
+        ],
         output,
         many: false,
       };
@@ -222,7 +237,7 @@ export function planTool(s: ToolSettings, files: string[], hasSound: boolean[] =
       return {
         args: [
           ...cut(s, files[0]),
-          ...flag('-vf', [`fps=${num(s.fps || 1)}`, ...filterChain(s.filters, false)]),
+          ...flag('-vf', [`fps=${num(s.fps || 1)}`, ...filterChain(s.filters)]),
           ...stillCodec(s.still, s.quality),
           ...extra,
           output,
@@ -235,7 +250,14 @@ export function planTool(s: ToolSettings, files: string[], hasSound: boolean[] =
       const w = s.filters.width || 1280;
       const h = s.filters.height || 720;
       const even = (v: number) => Math.round(v / 2) * 2;
-      const fit = `scale=${even(w)}:${even(h)}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${even(w)}:${even(h)}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${num(s.fps || 30)},format=yuv420p`;
+      const size = `${even(w)}:${even(h)}`;
+      const fit = [
+        `scale=${size}:force_original_aspect_ratio=decrease:flags=lanczos`,
+        `pad=${size}:(ow-iw)/2:(oh-ih)/2`,
+        'setsar=1',
+        `fps=${num(s.fps || 30)}`,
+        'format=yuv420p',
+      ].join(',');
       const sound = !s.mute && hasSound.every(Boolean);
       const parts = files.map(
         (_, i) => `[${i}:v:0]${fit}[v${i}];${sound ? `[${i}:a:0]aresample=48000,aformat=channel_layouts=stereo[a${i}];` : ''}`,
@@ -273,7 +295,7 @@ export function planTool(s: ToolSettings, files: string[], hasSound: boolean[] =
         args: [
           '-i',
           files[0],
-          ...flag('-vf', filterChain(s.filters, false)),
+          ...flag('-vf', filterChain(s.filters, { still: true })),
           '-frames:v',
           '1',
           ...stillCodec(s.still, s.quality),
@@ -288,9 +310,13 @@ export function planTool(s: ToolSettings, files: string[], hasSound: boolean[] =
       const fps = num(s.fps || 12);
       const input = ['-framerate', fps, '-i', sequencePattern(files)];
       if (s.video === 'gif')
-        return { args: [...input, ...gifArgs(filterChain(s.filters, false)), ...extra, 'out.gif'], output: 'out.gif', many: false };
+        return { args: [...input, ...gifArgs(filterChain(s.filters)), ...extra, 'out.gif'], output: 'out.gif', many: false };
       const output = `out.${s.video}`;
-      return { args: [...input, ...flag('-vf', filterChain(s.filters, true)), ...videoCodec(s), ...extra, output], output, many: false };
+      return {
+        args: [...input, ...flag('-vf', filterChain(s.filters, { even: true })), ...videoCodec(s), ...extra, output],
+        output,
+        many: false,
+      };
     }
   }
 }

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BackgroundParams, BackgroundStyle } from '../engine/background';
 import { BACKGROUND_STYLES, generateBackground } from '../engine/background';
-import { downloadBlob, FORMAT_EXT } from '../engine/export';
+import { canvasToBlob, downloadBlob, FORMAT_EXT } from '../engine/export';
 import { createBackgroundQueue, drawRenderOutput, renderBackgroundTask } from '../engine/renderClient';
 import { useLang, useT, type Lang } from '../i18n';
 import { BACKGROUND_PRESETS, BACKGROUND_RESOLUTIONS, BACKGROUND_STYLE_KEYS, useBackground } from '../store/backgrounds';
 import type { ExportFormat } from '../store/ui';
 import { BackgroundTabs } from './BackgroundTabs';
+import { NumberInput } from './NumberInput';
 import { drawOverlay, OverlayControl, OverlayLayer } from './PictureOverlay';
 import { Slider } from './Slider';
 import { useZoom } from './useZoom';
@@ -37,10 +38,14 @@ function BackgroundThumbnail({ params }: { params: BackgroundParams }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const img = generateBackground(THUMB_W, THUMB_H, params);
-    canvas.width = THUMB_W;
-    canvas.height = THUMB_H;
-    canvas.getContext('2d')?.putImageData(new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, THUMB_W, THUMB_H), 0, 0);
+    // One by one, so that a long history does not hold up the page.
+    const timer = setTimeout(() => {
+      const img = generateBackground(THUMB_W, THUMB_H, params);
+      canvas.width = THUMB_W;
+      canvas.height = THUMB_H;
+      canvas.getContext('2d')?.putImageData(new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, THUMB_W, THUMB_H), 0, 0);
+    });
+    return () => clearTimeout(timer);
   }, [params]);
 
   return <canvas ref={canvasRef} className="bg-history-thumb" aria-hidden="true" />;
@@ -81,22 +86,21 @@ export function BackgroundStudio() {
     return { w: Math.max(1, Math.round(width * k)), h: Math.max(1, Math.round(height * k)) };
   }, [width, height]);
 
+  const turnRef = useRef(0);
+  const sizeRef = useRef(preview);
+
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    let cancelled = false;
+    sizeRef.current = preview;
+    const turn = ++turnRef.current;
     setRendering(true);
     if (!queueRef.current) queueRef.current = createBackgroundQueue();
     void queueRef.current
       .submit({ width: preview.w, height: preview.h, params })
       .then((out) => {
         if (!out) return;
-        if (cancelled) {
-          out.bitmap?.close?.();
-          return;
-        }
         const el = canvasRef.current;
-        if (!el) {
+        // While a slider moves, a slightly older picture is better than none.
+        if (!el || sizeRef.current !== preview) {
           out.bitmap?.close?.();
           return;
         }
@@ -104,30 +108,27 @@ export function BackgroundStudio() {
         el.dataset.renders = String(Number(el.dataset.renders ?? 0) + 1);
         el.dataset.renderer = out.renderer;
         setRendererKind(out.renderer);
-        setRendering(false);
+        if (turn === turnRef.current) setRendering(false);
       })
-      .catch(() => setRendering(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [preview.w, preview.h, params]);
+      .catch(() => turn === turnRef.current && setRendering(false));
+  }, [preview, params]);
 
   const [zoomRef, zoom] = useZoom({ size: { width: preview.w, height: preview.h }, picture: `${width}x${height}`, maxFit: 1 });
   const dpr = window.devicePixelRatio || 1;
-  // Zoomed in past the preview's own pixels: draw the background at its real size.
-  const sharp = !rendering && !zoom.isFit && preview.w < width && zoom.scale * dpr > 1.02;
+  // The screen has more pixels than the preview (zoom, or a dense display): draw the background at its real size.
+  const sharp = !rendering && preview.w < width && zoom.scale * dpr > 1.02;
   useEffect(() => {
     if (!sharp) return;
-    let cancelled = false;
+    const stop = new AbortController();
     const timer = setTimeout(() => {
-      void queueRef.current?.submit({ width, height, params }).then((out) => {
+      void queueRef.current?.submit({ width, height, params, signal: stop.signal }).then((out) => {
         if (!out) return;
-        if (cancelled || !canvasRef.current) out.bitmap?.close?.();
+        if (stop.signal.aborted || !canvasRef.current) out.bitmap?.close?.();
         else drawRenderOutput(canvasRef.current, out);
       });
     }, SHARP_DELAY_MS);
     return () => {
-      cancelled = true;
+      stop.abort();
       clearTimeout(timer);
     };
   }, [sharp, width, height, params]);
@@ -173,17 +174,12 @@ export function BackgroundStudio() {
     setExporting(true);
     await new Promise((r) => setTimeout(r, 30));
     try {
-      const out = await renderBackgroundTask(width, height, params);
+      const out = await renderBackgroundTask({ width, height, params });
+      if (!out) return;
       const canvas = document.createElement('canvas');
       drawRenderOutput(canvas, out, { fill: format === 'jpeg' ? '#000' : undefined });
       drawOverlay(canvas);
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('Export failed'))),
-          `image/${format}`,
-          format === 'png' ? undefined : quality / 100,
-        );
-      });
+      const blob = await canvasToBlob(canvas, format, quality);
       downloadBlob(blob, `pixelgitch-background-${width}x${height}.${FORMAT_EXT[format]}`);
     } catch {
       alert(t('Background export failed'));
@@ -276,15 +272,13 @@ export function BackgroundStudio() {
           </label>
           <label className="seed bg-seed">
             <span>{t('Background seed')}</span>
-            <input
-              type="number"
+            <NumberInput
               className="bg-seed-input"
               min={0}
               max={2147483647}
-              step={1}
               value={params.seed}
               aria-label={t('Background seed')}
-              onChange={(e) => setParams({ seed: Number(e.target.value) })}
+              onChange={(seed) => setParams({ seed })}
             />
           </label>
           <p className="hint">
@@ -329,21 +323,7 @@ export function BackgroundStudio() {
                 <option value="webp">WebP</option>
               </select>
             </label>
-            {format !== 'png' && (
-              <label className="bg-field">
-                <span>
-                  {t('Quality')} {quality}
-                </span>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={quality}
-                  aria-label={t('Export quality')}
-                  onChange={(e) => setQuality(Number(e.target.value))}
-                />
-              </label>
-            )}
+            {format !== 'png' && <Slider label={t('Quality')} value={quality} min={10} max={100} onChange={setQuality} />}
             <button type="button" className="btn btn-accent bg-export" onClick={onExport} disabled={exporting}>
               {t(exporting ? 'Exporting…' : 'Export background')}
             </button>
@@ -375,7 +355,9 @@ export function BackgroundStudio() {
                 const number = history.length - index;
                 const styleName = t(BACKGROUND_STYLE_KEYS[entry.params.style]);
                 const time = formatHistoryTime(entry.createdAt, lang);
-                const restoreLabel = `${t('Restore background')} #${number}: ${styleName}, ${t('Background seed')} ${entry.params.seed}, ${entry.width}×${entry.height}${time ? `, ${time}` : ''}`;
+                const about = [styleName, `${t('Background seed')} ${entry.params.seed}`, `${entry.width}×${entry.height}`];
+                if (time) about.push(time);
+                const restoreLabel = `${t('Restore background')} #${number}: ${about.join(', ')}`;
                 return (
                   <li
                     key={entry.id}

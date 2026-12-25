@@ -190,6 +190,15 @@ export function look(img: Img): Look {
   return out;
 }
 
+const rankings = new WeakMap<Img, Float32Array>();
+
+/** The brightness (0..255) that a share (0..1) of the picture stays below. */
+export function brightnessAt(img: Img, share: number): number {
+  let ranked = rankings.get(img);
+  if (!ranked) rankings.set(img, (ranked = look(img).lum.d.slice().sort()));
+  return 255 * ranked[Math.round(Math.min(1, Math.max(0, share)) * (ranked.length - 1))];
+}
+
 /** Value at u, v (0..1 across the picture), smoothly interpolated. */
 export function at(p: Plane, u: number, v: number): number {
   const { w, h, d } = p;
@@ -285,6 +294,12 @@ export function glow(img: Img, from: number, size: number): Glow {
 /** Smooth step from 0 to 1 that also clamps. */
 export function ease(t: number): number {
   return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+}
+
+/** Opacity 0..1 that rises quickly at first and still grows a little at the end. */
+export function firstFast(opacity: number): number {
+  const k = Math.min(1, Math.max(0, opacity));
+  return (1.4 * k) / (k + 0.4);
 }
 
 /** Bilinear rgba read in pixel-centre coordinates; the border colour continues outside. */

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
-import { downloadBlob } from '../../engine/export';
+import { useEffect, useMemo, useState } from 'react';
 import { useT, type TextKey } from '../../i18n';
 import { lastLoad, runFfmpeg, type OutputFile } from '../../media/ffmpeg';
 import {
@@ -10,19 +9,20 @@ import {
   STILL_FORMATS,
   VIDEO_FORMATS,
   type Filters,
-  type Look,
   type ToolId,
   type ToolSettings,
 } from '../../media/ffmpegArgs';
 import { openImage } from '../../media/image';
-import { zip } from '../../media/metadata';
 import { sniff } from '../../media/sniff';
+import { extension, fileBlob, frameName, innerNames, resultName } from '../../media/toolFiles';
 import { useMedia } from '../../store/media';
 import type { SourceImage } from '../../store/ui';
 import { Slider } from '../Slider';
-import { useZoom } from '../useZoom';
-import { formatBytes, NumberField, ResultActions, useObjectUrl, useWork, WorkStatus } from './shared';
+import { FilterSettings } from './FilterSettings';
+import { NumberField, ResultActions, useWork, WorkStatus } from './shared';
 import { STAGE_LABELS } from './stages';
+import { ToolFiles } from './ToolFiles';
+import { ToolResults } from './ToolResults';
 
 const TOOLS: { id: ToolId; label: TextKey; about: TextKey; accept: string; many?: boolean }[] = [
   {
@@ -42,108 +42,41 @@ const TOOLS: { id: ToolId; label: TextKey; about: TextKey; accept: string; many?
   },
   { id: 'picture', label: 'One picture', about: 'Turn, crop, filters and format of one picture.', accept: 'image/*,.tif,.tiff' },
 ];
-const LOOKS: { id: Look; label: TextKey }[] = [
-  { id: 'none', label: 'As it is' },
-  { id: 'warm', label: 'Warm' },
-  { id: 'cool', label: 'Cold' },
-  { id: 'vintage', label: 'Old photo' },
-  { id: 'mono', label: 'Black and white' },
-  { id: 'film', label: 'Cinema' },
-];
-const MIME: Record<string, string> = {
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  mov: 'video/quicktime',
-  avi: 'video/x-msvideo',
-  mkv: 'video/x-matroska',
-  gif: 'image/gif',
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  m4a: 'audio/mp4',
-  flac: 'audio/flac',
-  ogg: 'audio/ogg',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  webp: 'image/webp',
-  tiff: 'image/tiff',
-  bmp: 'image/bmp',
-};
-const extension = (name: string) => name.split('.').pop()!.toLowerCase();
-const byName = (a: File, b: File) => a.name.localeCompare(b.name, undefined, { numeric: true });
-
-/** The names the files get inside FFmpeg: never the user's own, which may hold any characters. */
-function innerNames(tool: ToolId, files: { name: string }[]): string[] {
-  const ext = (n: string) => (/^[a-z0-9]{2,5}$/.test(extension(n)) && n.includes('.') ? extension(n) : 'bin');
-  return files.map((f, i) => (tool === 'sequence' ? `in-${String(i + 1).padStart(5, '0')}.${ext(f.name)}` : `in${i}.${ext(f.name)}`));
-}
-
-function PictureView(props: ComponentProps<'img'>) {
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const [zoomRef, zoom] = useZoom({ size, picture: props.src });
-  const magnified = !zoom.isFit && zoom.scale * (window.devicePixelRatio || 1) >= 2;
-  return (
-    <div
-      ref={zoomRef}
-      className={`media-picture ${zoom.className}`}
-      style={size ? { aspectRatio: `${size.width} / ${size.height}` } : undefined}
-    >
-      <div className={`zoom-frame${magnified ? ' is-magnified' : ''}`} style={zoom.frame}>
-        <img
-          {...props}
-          draggable={false}
-          onLoad={(e) => setSize({ width: e.currentTarget.naturalWidth || 1, height: e.currentTarget.naturalHeight || 1 })}
-        />
-      </div>
-    </div>
-  );
-}
-
-function MediaPlayer({ blob, name, test }: { blob: Blob; name: string; test: string }) {
-  const t = useT();
-  const url = useObjectUrl(blob);
-  const [failed, setFailed] = useState<Blob | null>(null);
-  if (!url) return null;
-  const kind = MIME[extension(name)]?.split('/')[0] ?? blob.type.split('/')[0];
-  if (failed === blob) return <p className="hint">{t('The browser cannot show this format, but the file is fine.')}</p>;
-  const shared = { src: url, 'data-testid': test, onError: () => setFailed(blob) };
-  if (kind === 'image') return <PictureView {...shared} alt={name} />;
-  if (kind === 'audio') return <audio {...shared} controls />;
-  return <video {...shared} controls playsInline />;
-}
 
 export function FfmpegTab({ source }: { source: SourceImage | null }) {
   const t = useT();
   const { tools: s, files, made, set } = useMedia();
   const state = useWork();
-  const input = useRef<HTMLInputElement>(null);
+  const [opened, setOpened] = useState<{ file: OutputFile; image: SourceImage } | null>(null);
   const [log, setLog] = useState<string[]>([]);
-  const [opened, setOpened] = useState<{ made: OutputFile[]; image: SourceImage } | null>(null);
-  const picked = opened?.made === made ? opened.image : null;
+  const chosen = useMedia((m) => m.chosen);
+  const one = made.length === 1 ? made[0] : (made.find((f) => f === chosen) ?? null);
+  const picked = one && opened?.file === one ? opened.image : null;
   const tool = TOOLS.find((x) => x.id === s.tool)!;
   const put = (patch: Partial<ToolSettings>) => set({ tools: { ...s, ...patch } });
   const filter = (patch: Partial<Filters>) => put({ filters: { ...s.filters, ...patch } });
-  const crop = (side: keyof Filters['crop']) => (v: number) => filter({ crop: { ...s.filters.crop, [side]: Math.min(90, v) } });
   const names = useMemo(() => innerNames(s.tool, files), [s.tool, files]);
-  const add = (list: FileList | File[]) => {
-    const next = [...list];
-    if (!next.length) return;
-    set({ files: tool.many ? [...files, ...next].sort(s.tool === 'sequence' ? byName : () => 0) : [next[0]], made: [] });
-  };
   const enough = files.length >= (s.tool === 'join' ? 2 : 1);
   const mixed = s.tool === 'sequence' && new Set(files.map((f) => extension(f.name))).size > 1;
 
-  // One picture among the results can go to the other tabs.
+  // The chosen frame, or the only result, can go to the other tabs.
   useEffect(() => {
-    if (made.length !== 1 || !sniff(made[0].data)) return;
+    if (!one || !sniff(one.data)) return;
     let live = true;
-    void openImage(new Blob([made[0].data], { type: MIME[extension(made[0].name)] }), resultName(made[0], files)).then(
-      (image) => live && setOpened({ made, image }),
+    void openImage(fileBlob(one), made.length > 1 ? frameName(one, files) : resultName(one, files)).then(
+      (image) => live && setOpened({ file: one, image }),
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [made, files]);
+  }, [one, made, files]);
+
+  /** The format and the quality stay; what belongs to the old files does not. */
+  const chooseTool = (id: ToolId) => {
+    const video = id === 'join' && s.video === 'gif' ? 'mp4' : s.video;
+    set({ tools: { ...s, tool: id, filters: defaultFilters(), start: 0, end: 0, fps: 0, video }, files: [], made: [] });
+  };
 
   const start = () =>
     void state.run(async (signal, show) => {
@@ -181,7 +114,10 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
   const makesVideo = s.tool === 'video' || s.tool === 'join' || s.tool === 'sequence';
   const usesQuality =
     (makesVideo && s.video !== 'gif') || ((s.tool === 'frames' || s.tool === 'picture') && (s.still === 'jpg' || s.still === 'webp'));
-  const usesSound = s.tool === 'audio' || (s.tool === 'video' && s.video !== 'gif');
+  const usesVolume = s.tool === 'audio' || (s.tool === 'video' && s.video !== 'gif' && !s.mute);
+  const usesBitrate = s.tool === 'audio' ? s.audio !== 'wav' && s.audio !== 'flac' : usesVolume || (s.tool === 'join' && !s.mute);
+  const usesEffort = makesVideo && s.video !== 'gif' && s.video !== 'avi';
+  const wrongEnd = usesTrim && s.end > 0 && s.end <= s.start;
   const formats = makesVideo
     ? [...VIDEO_FORMATS, ...(s.tool === 'join' ? [] : (['gif'] as const))]
     : s.tool === 'audio'
@@ -210,92 +146,14 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
               className={`btn btn-small${s.tool === x.id ? ' is-active' : ''}`}
               aria-pressed={s.tool === x.id}
               disabled={!!state.work}
-              onClick={() =>
-                set({
-                  tools: {
-                    ...s,
-                    tool: x.id,
-                    filters: defaultFilters(),
-                    start: 0,
-                    end: 0,
-                    fps: 0,
-                    video: x.id === 'join' && s.video === 'gif' ? 'mp4' : s.video,
-                  },
-                  files: [],
-                  made: [],
-                })
-              }
+              onClick={() => chooseTool(x.id)}
             >
               {t(x.label)}
             </button>
           ))}
         </div>
         <p className="hint">{t(tool.about)}</p>
-        <div
-          className="dropzone"
-          role="button"
-          tabIndex={0}
-          onClick={() => input.current?.click()}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            add(e.dataTransfer.files);
-          }}
-        >
-          <span className="dropzone-title">{t(tool.many ? 'Drop files here' : 'Drop a file here')}</span>
-          <span className="dropzone-sub">{t('or click to choose')}</span>
-        </div>
-        <input
-          ref={input}
-          type="file"
-          hidden
-          multiple={tool.many}
-          accept={tool.accept}
-          data-testid="ffmpeg-input"
-          onChange={(e) => {
-            add([...(e.target.files ?? [])]);
-            e.target.value = '';
-          }}
-        />
-        {s.tool === 'picture' && source && (
-          <button
-            type="button"
-            className="btn btn-small media-current"
-            onClick={() => add([new File([source.original], source.name.includes('.') ? source.name : `${source.name}.${source.format}`)])}
-          >
-            {t('Take the current picture')}
-          </button>
-        )}
-        {files.length > 0 && (
-          <ul className="media-files">
-            {files.map((f, i) => (
-              <li key={`${f.name}-${i}`}>
-                <span title={f.name}>{f.name}</span>
-                <small>{formatBytes(f.size)}</small>
-                {s.tool === 'join' && i > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    aria-label={`${t('Move earlier')}: ${f.name}`}
-                    onClick={() => set({ files: files.map((x, k) => (k === i - 1 ? files[i] : k === i ? files[i - 1] : x)), made: [] })}
-                  >
-                    ↑
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  aria-label={`${t('Delete')}: ${f.name}`}
-                  onClick={() => set({ files: files.filter((_, k) => k !== i), made: [] })}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ToolFiles source={source} accept={tool.accept} many={tool.many} />
         {mixed && <p className="error">{t('All pictures must have the same format.')}</p>}
         <h2>{t('New format')}</h2>
         <div className="media-formats" role="group" aria-label={t('New format')}>
@@ -335,6 +193,7 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
             />
           </div>
         )}
+        {wrongEnd && <p className="error">{t('The end must be after the start.')}</p>}
         {s.tool !== 'audio' && s.tool !== 'picture' && (
           <NumberField
             label={t(s.tool === 'frames' ? 'Pictures per second' : 'Frames per second')}
@@ -366,7 +225,7 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
             />
           </div>
         )}
-        {usesSound && (
+        {usesVolume && (
           <Slider
             label={t('Loudness, %')}
             value={s.volume}
@@ -384,69 +243,14 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
             {t('Without sound')}
           </label>
         )}
-        <button type="button" className="btn btn-accent media-run" disabled={!enough || mixed || !!state.work} onClick={start}>
+        <button type="button" className="btn btn-accent media-run" disabled={!enough || mixed || wrongEnd || !!state.work} onClick={start}>
           {t('Start')}
         </button>
         <WorkStatus state={state} />
-        {usesFilters && (
-          <details className="advanced media-filters">
-            <summary>{t('Turn, crop and filters')}</summary>
-            <label className="bg-field">
-              <span>{t('Turn')}</span>
-              <select
-                aria-label={t('Turn')}
-                value={s.filters.rotate}
-                onChange={(e) => filter({ rotate: Number(e.target.value) as Filters['rotate'] })}
-              >
-                {[0, 90, 180, 270].map((r) => (
-                  <option key={r} value={r}>
-                    {r}°
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="media-pair">
-              <NumberField label={t('Cut left, %')} value={s.filters.crop.left} min={0} max={90} onChange={crop('left')} />
-              <NumberField label={t('Cut right, %')} value={s.filters.crop.right} min={0} max={90} onChange={crop('right')} />
-              <NumberField label={t('Cut top, %')} value={s.filters.crop.top} min={0} max={90} onChange={crop('top')} />
-              <NumberField label={t('Cut bottom, %')} value={s.filters.crop.bottom} min={0} max={90} onChange={crop('bottom')} />
-            </div>
-            <label className="bg-field">
-              <span>{t('Mood of colours')}</span>
-              <select aria-label={t('Mood of colours')} value={s.filters.look} onChange={(e) => filter({ look: e.target.value as Look })}>
-                {LOOKS.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {t(l.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Slider
-              label={t('Brightness')}
-              value={s.filters.brightness}
-              min={-100}
-              max={100}
-              onChange={(brightness) => filter({ brightness })}
-            />
-            <Slider label={t('Contrast')} value={s.filters.contrast} min={-100} max={100} onChange={(contrast) => filter({ contrast })} />
-            <Slider
-              label={t('Saturation')}
-              value={s.filters.saturation}
-              min={-100}
-              max={100}
-              onChange={(saturation) => filter({ saturation })}
-            />
-            <Slider label={t('Remove noise')} value={s.filters.denoise} min={0} max={100} onChange={(denoise) => filter({ denoise })} />
-            <Slider label={t('Sharpness')} value={s.filters.sharpen} min={0} max={100} onChange={(sharpen) => filter({ sharpen })} />
-            <Slider label={t('Blur')} value={s.filters.blur} min={0} max={100} onChange={(blur) => filter({ blur })} />
-            <button type="button" className="btn btn-small" onClick={() => put({ filters: defaultFilters() })}>
-              {t('Reset')}
-            </button>
-          </details>
-        )}
+        {usesFilters && <FilterSettings />}
         <details className="advanced media-expert">
           <summary>{t('Advanced')}</summary>
-          {(usesSound || s.tool === 'join') && (
+          {usesBitrate && (
             <label className="bg-field">
               <span>{t('Sound quality, kbit/s')}</span>
               <select aria-label={t('Sound quality, kbit/s')} value={s.bitrate} onChange={(e) => put({ bitrate: Number(e.target.value) })}>
@@ -456,7 +260,7 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
               </select>
             </label>
           )}
-          {makesVideo && (
+          {usesEffort && (
             <label className="check">
               <input type="checkbox" checked={s.careful} onChange={(e) => put({ careful: e.target.checked })} />
               {t('Slower, but a smaller file')}
@@ -495,89 +299,8 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
           {log.length > 0 && <pre className="media-log">{log.join('\n')}</pre>}
         </details>
       </section>
-      {made.length > 0 && !picked && (
-        <section
-          className="panel-section media-actions"
-          data-testid="ffmpeg-result"
-          data-count={made.length}
-          data-bytes={made.reduce((n, f) => n + f.data.length, 0)}
-        >
-          <p className="hint">
-            {made.length > 1 ? `${t('Pictures')}: ${made.length}, ` : ''}
-            {formatBytes(made.reduce((n, f) => n + f.data.length, 0))}
-          </p>
-          <button
-            type="button"
-            className="btn btn-accent media-download"
-            onClick={() =>
-              made.length > 1
-                ? downloadBlob(new Blob([zip(made)], { type: 'application/zip' }), `${baseName(files)}-frames.zip`)
-                : downloadBlob(new Blob([made[0].data], { type: MIME[extension(made[0].name)] }), resultName(made[0], files))
-            }
-          >
-            {t(made.length > 1 ? 'Download all (ZIP)' : 'Download')}
-          </button>
-          {made.length > 1 && <p className="hint">{t('Press a picture on the left to use it.')}</p>}
-        </section>
-      )}
+      {made.length > 0 && !(picked && made.length === 1) && <ToolResults />}
       {picked && <ResultActions image={picked} use="Use this picture" />}
     </>
-  );
-}
-
-const baseName = (files: File[]) => files[0]?.name.replace(/\.[^.]+$/, '') || 'media';
-const resultName = (f: OutputFile, files: File[]) => `${baseName(files)}-PixelGitch-error.${extension(f.name)}`;
-
-function FrameThumb({ file, onPick }: { file: OutputFile; onPick: () => void }) {
-  const blob = useMemo(() => new Blob([file.data], { type: MIME[extension(file.name)] }), [file]);
-  const url = useObjectUrl(blob);
-  return (
-    <button type="button" className="media-thumb" aria-label={file.name} onClick={onPick}>
-      {url && <img src={url} alt="" loading="lazy" />}
-    </button>
-  );
-}
-
-const FRAMES_SHOWN = 60;
-
-export function FfmpegStage() {
-  const t = useT();
-  const { files, made, tools, set } = useMedia();
-  const result = useMemo(() => (made.length === 1 ? new Blob([made[0].data], { type: MIME[extension(made[0].name)] }) : null), [made]);
-  if (!files.length) {
-    return (
-      <div className="empty">
-        <p className="empty-title">{t('No file yet')}</p>
-        <p>{t('Choose what to do, then add a file. Everything stays on your device.')}</p>
-      </div>
-    );
-  }
-  return (
-    <div className="media-players">
-      {made.length > 1 ? (
-        <div className="media-thumbs" data-testid="ffmpeg-frames">
-          {made.slice(0, FRAMES_SHOWN).map((f) => (
-            <FrameThumb key={f.name} file={f} onPick={() => set({ made: [f] })} />
-          ))}
-          {made.length > FRAMES_SHOWN && <p className="hint">{t('The rest are in the ZIP file.')}</p>}
-        </div>
-      ) : (
-        <>
-          <figure>
-            <figcaption>
-              {t('Original')}
-              {files.length > 1 ? ` 1 / ${files.length}` : ''}
-            </figcaption>
-            <MediaPlayer blob={files[0]} name={files[0].name} test="ffmpeg-before" />
-          </figure>
-          {result && (
-            <figure>
-              <figcaption>{t('Result')}</figcaption>
-              <MediaPlayer key={`${tools.tool}-${made[0].name}`} blob={result} name={made[0].name} test="ffmpeg-after" />
-            </figure>
-          )}
-        </>
-      )}
-    </div>
   );
 }

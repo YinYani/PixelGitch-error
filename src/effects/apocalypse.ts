@@ -82,9 +82,11 @@ export const apocalypse: EffectFn = (src, p, ctx) => {
     si = Math.sin(turn) * zoom;
   const cx = (hash2(ctx.seed, 1, 2) - 0.5) * 0.3,
     cy = (hash2(ctx.seed, 2, 3) - 0.5) * 0.3;
-  const laps = 24 + depth * 5;
+  const laps = 64;
+  // Where the branches crowd together they cool down, so the fire never becomes a blot.
+  const branching = 10 + 2 * depth;
   // Distance to the fractal: its thin branches become the crack.
-  const thin = 230 * m.scale ** -0.5;
+  const thin = 230 * Math.sqrt(8 / (depth * m.scale));
   const crack = field(src, Math.min(760, long), (u, v) => {
     const x = (u - 0.5) * (w / long) * 2 + cx + 0.09 * at(l.dx, u, v),
       y = (v - 0.5) * (h / long) * 2 + cy + 0.09 * at(l.dy, u, v);
@@ -107,8 +109,7 @@ export const apocalypse: EffectFn = (src, p, ctx) => {
     if (a + b < 1e4) return 0.1;
     const size = Math.sqrt(a + b);
     const far = (size * Math.log(size)) / (Math.sqrt(vr * vr + vi * vi) + 1e-9) / zoom;
-    // Where the branches crowd together they cool down, so the fire never becomes a blot.
-    const crowd = Math.min(1, 26 / (k + 1));
+    const crowd = Math.min(1, branching / (k + 1));
     return (Math.min(1, 1.3 * Math.exp(-far * thin)) * (0.35 + 0.65 * crowd) + 0.15 * Math.exp(-far * thin * 0.12)) * (0.4 + 0.6 * crowd);
   });
   const halo = blur(crack, 9 * (crack.w / 720) + 1);

@@ -39,6 +39,8 @@ export interface ParamDef {
   value: number;
   /** Names of the values min, min + 1, …: the parameter is shown as a list instead of a slider. */
   options?: TextKey[];
+  /** Does nothing while this other parameter is 0. */
+  needs?: string;
   /** Advanced parameters are collapsed under "Additional settings" in the UI. */
   advanced?: boolean;
 }
@@ -50,4 +52,11 @@ export interface EffectDef {
   category: CategoryId | 'fractal';
   fn: EffectFn;
   params: ParamDef[];
+  /** While this parameter is 0, the effect leaves the picture alone. */
+  offAt?: string;
+}
+
+/** The parameter that is 0 and so makes parameter `p` useless, if there is one. */
+export function blockerOf({ params: defs, offAt }: Pick<EffectDef, 'params' | 'offAt'>, p: ParamDef, params: Params): ParamDef | undefined {
+  return defs.find((d) => d !== p && (d.key === offAt || d.key === p.needs) && params[d.key] === 0);
 }

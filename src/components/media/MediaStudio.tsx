@@ -6,7 +6,8 @@ import { UploadZone } from '../UploadZone';
 import { useLoadFile } from '../useLoadFile';
 import { ConvertStage, ConvertTab } from './ConvertTab';
 import { EnhanceStage, EnhanceTab } from './EnhanceTab';
-import { FfmpegStage, FfmpegTab } from './FfmpegTab';
+import { FfmpegStage } from './FfmpegStage';
+import { FfmpegTab } from './FfmpegTab';
 
 const TABS: { id: MediaTab; label: TextKey }[] = [
   { id: 'convert', label: 'Convert' },
@@ -37,10 +38,10 @@ export default function MediaStudio() {
             </button>
           ))}
         </div>
-        {tab !== 'ffmpeg' && <UploadZone />}
+        {tab !== 'ffmpeg' && <UploadZone save={tab === 'convert' ? 'convert' : undefined} />}
         {tab !== 'ffmpeg' && source?.parent && (
           <section className="panel-section">
-            <button type="button" className="btn btn-small media-original" onClick={() => sendTo(source.parent!)}>
+            <button type="button" className="btn btn-small media-original" onClick={() => void sendTo(source.parent!)}>
               {t('Back to the original')}
             </button>
           </section>
@@ -64,7 +65,7 @@ export default function MediaStudio() {
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          if (tab !== 'ffmpeg') void loadFile(e.dataTransfer.files[0]);
+          if (tab !== 'ffmpeg') void loadFile(e.dataTransfer.files);
         }}
       >
         {tab === 'ffmpeg' ? (

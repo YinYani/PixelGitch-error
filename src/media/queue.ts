@@ -21,7 +21,7 @@ interface Entry {
 }
 
 /** Phones have less memory; `deviceMemory` is only known in Chromium. */
-const deviceGb = () => (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 4;
+export const deviceGb = () => (typeof navigator !== 'undefined' && (navigator as { deviceMemory?: number }).deviceMemory) || 4;
 const memoryLimit = () => Math.min(2, deviceGb() / 3) * 1024 ** 3;
 const IDLE_MS = 20000;
 

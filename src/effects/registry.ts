@@ -52,6 +52,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Pixel Grid',
     category: 'pixel',
     fn: pixelGrid,
+    offAt: 'opacity',
     params: [
       { key: 'size', label: 'Cell size', min: 4, max: 64, value: 22 },
       { key: 'opacity', label: 'Opacity', min: 0, max: 100, value: 65 },
@@ -65,7 +66,7 @@ export const EFFECTS: EffectDef[] = [
     params: [
       { key: 'offset', label: 'Channel offset', min: 0, max: 40, value: 11 },
       { key: 'bands', label: 'Torn bands', min: 0, max: 24, value: 9 },
-      { key: 'bandShift', label: 'Band shift', min: 0, max: 100, value: 50 },
+      { key: 'bandShift', label: 'Band shift', min: 0, max: 100, value: 50, needs: 'bands' },
     ],
   },
   {
@@ -73,6 +74,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Scanlines',
     category: 'glitch',
     fn: scanlines,
+    offAt: 'opacity',
     params: [
       { key: 'spacing', label: 'Spacing', min: 2, max: 16, value: 5 },
       { key: 'opacity', label: 'Opacity', min: 0, max: 100, value: 60 },
@@ -83,6 +85,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Pixel Sorting',
     category: 'glitch',
     fn: pixelSort,
+    offAt: 'amount',
     params: [
       { key: 'threshold', label: 'Brightness threshold', min: 0, max: 255, value: 110 },
       { key: 'amount', label: 'Rows sorted %', min: 0, max: 100, value: 45 },
@@ -93,6 +96,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'MCU Glitch',
     category: 'glitch',
     fn: mcuGlitch,
+    offAt: 'amount',
     params: [
       { key: 'amount', label: 'Amount', min: 0, max: 100, value: 45 },
       { key: 'drift', label: 'Color drift', min: 0, max: 100, value: 50 },
@@ -117,6 +121,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Bit Corrupt',
     category: 'glitch',
     fn: bitCorrupt,
+    offAt: 'amount',
     params: [
       { key: 'amount', label: 'Amount', min: 0, max: 100, value: 40 },
       { key: 'balance', label: 'Keep readable', min: 0, max: 100, value: 50 },
@@ -136,6 +141,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Pixel Melting',
     category: 'organic',
     fn: melt,
+    offAt: 'amount',
     params: [
       { key: 'amount', label: 'Melt', min: 0, max: 100, value: 45 },
       { key: 'drips', label: 'Drips', min: 4, max: 120, value: 40 },
@@ -146,6 +152,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Liquid Distortion',
     category: 'organic',
     fn: liquid,
+    offAt: 'amplitude',
     params: [
       { key: 'amplitude', label: 'Amplitude', min: 0, max: 100, value: 30 },
       { key: 'frequency', label: 'Waves', min: 1, max: 20, value: 4 },
@@ -156,6 +163,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Perlin Drift',
     category: 'organic',
     fn: perlinDrift,
+    offAt: 'amplitude',
     params: [
       { key: 'amplitude', label: 'Amplitude', min: 0, max: 100, value: 50 },
       { key: 'frequency', label: 'Frequency', min: 1, max: 20, value: 4 },
@@ -167,6 +175,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Pixel Trails',
     category: 'organic',
     fn: trails,
+    offAt: 'length',
     params: [
       { key: 'length', label: 'Trail length', min: 0, max: 200, value: 60 },
       { key: 'threshold', label: 'Brightness threshold', min: 0, max: 255, value: 150 },
@@ -185,6 +194,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Digital Noise',
     category: 'texture',
     fn: noise,
+    offAt: 'amount',
     params: [
       { key: 'amount', label: 'Amount', min: 0, max: 100, value: 45 },
       { key: 'grain', label: 'Grain size', min: 1, max: 12, value: 2 },
@@ -196,6 +206,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Halftone',
     category: 'texture',
     fn: halftone,
+    offAt: 'mix',
     params: [
       { key: 'size', label: 'Dot cell', min: 4, max: 48, value: 12 },
       { key: 'mix', label: 'Mix', min: 0, max: 100, value: 80 },
@@ -206,6 +217,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'DCT Blocks',
     category: 'texture',
     fn: dctBlocks,
+    offAt: 'mix',
     params: [
       { key: 'quality', label: 'Quality', min: 1, max: 100, value: 20 },
       { key: 'block', label: 'Block size', min: 8, max: 64, value: 16 },
@@ -231,6 +243,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Pink/Purple/Lavender Mapping',
     category: 'color',
     fn: colorMap,
+    offAt: 'mix',
     params: [
       { key: 'mix', label: 'Mix', min: 0, max: 100, value: 75 },
       { key: 'shift', label: 'Palette shift', min: 0, max: 100, value: 0 },
@@ -241,6 +254,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Palette Lock',
     category: 'color',
     fn: paletteLock,
+    offAt: 'lock',
     params: [
       { key: 'lock', label: 'Strength', min: 0, max: 100, value: 85 },
       { key: 'colors', label: 'Colours', min: 2, max: 8, value: 5 },
@@ -252,6 +266,7 @@ export const EFFECTS: EffectDef[] = [
     label: 'Procedural Field',
     category: 'hybrid',
     fn: proceduralField,
+    offAt: 'mix',
     params: [
       { key: 'pattern', label: 'Pattern', min: 0, max: 3, value: 1 },
       { key: 'mix', label: 'Mix', min: 0, max: 100, value: 60 },

@@ -1,6 +1,7 @@
+import { renderSmooth } from '../engine/antialias';
 import { createRng } from '../engine/glitchRng';
 import { fractalDef, type FractalId } from './catalog';
-import { clamp01, smooth, type Built, type Sampler } from './core';
+import { clamp01, isFinal, smooth, type Built, type Sampler } from './core';
 import { buildHybrid } from './hybrid';
 import { createPalette } from './palette';
 
@@ -30,12 +31,14 @@ export interface Scene {
 }
 
 const CURVE = 256;
+/** Slope at a point between two rising pieces (harmonic mean: no overshoot). */
+const slope = (a: number, b: number) => (a + b > 0 ? (2 * a * b) / (a + b) : 0);
 
 /**
  * Tone values of a fractal are unevenly spread. A coarse probe gives their
  * distribution, and its (softened) cumulative curve maps them evenly to 0..1.
  */
-export function toneCurve(sample: Sampler, halfW: number, halfH: number, side = 56): (tone: number) => number {
+export function toneCurve(sample: Sampler, halfW: number, halfH: number, side = 56, fine = false): (tone: number) => number {
   const out = new Float64Array(4);
   const values: number[] = [];
   for (let j = 0; j < side; j++) {
@@ -61,7 +64,14 @@ export function toneCurve(sample: Sampler, halfW: number, halfH: number, side = 
     if (!(t > 0)) return curve[0];
     if (t >= CURVE) return 1;
     const i = Math.floor(t);
-    return curve[i] + (curve[i + 1] - curve[i]) * (t - i);
+    const f = t - i;
+    const step = curve[i + 1] - curve[i];
+    if (!fine) return curve[i] + step * f;
+    // Straight pieces meet at angles, which the eye sees as rings in a soft gradient.
+    // This curve goes through the same points without corners and never turns back.
+    const from = slope(step, i > 0 ? curve[i] - curve[i - 1] : step);
+    const to = slope(step, i + 2 <= CURVE ? curve[i + 2] - curve[i + 1] : step);
+    return curve[i] + f * (from + f * (3 * step - 2 * from - to + f * (from + to - 2 * step)));
   };
 }
 
@@ -84,7 +94,7 @@ export function createScene(req: SceneRequest): Scene {
   const { sample } = built;
   const look = rng.fork('look');
   const { ramp, line, ground } = createPalette(look);
-  const curve = toneCurve(sample, halfW, halfH);
+  const curve = toneCurve(sample, halfW, halfH, 56, isFinal(req.detail));
   const cycles = look.pick([1, 1, 1.5, 2, 2.6]);
   const shift = look.range(0, 2);
   const glow = look.range(0.45, 0.95);
@@ -211,61 +221,12 @@ export function judge(scene: Scene): Quality {
 export const MAX_ATTEMPTS = 10;
 export const JUDGE_DETAIL = 0.55;
 
-const EDGE = 26;
-
-/**
- * Rows y0..y1 of the picture. Pixels that differ from their neighbours get three
- * more samples, so edges are smooth and flat places stay cheap.
- */
+/** Rows y0..y1 of the picture. */
 export function renderRows(scene: Scene, width: number, height: number, y0: number, y1: number): Uint8ClampedArray<ArrayBuffer> {
   const { colour, halfW, halfH } = scene;
-  const rows = y1 - y0;
-  const stride = width + 1;
-  const rgb = new Float64Array(3);
-  // One extra row below and one extra column on the right for the comparison.
-  const raw = new Float32Array(stride * (rows + 1) * 3);
   const kx = (2 * halfW) / width,
     ky = (2 * halfH) / height;
-  for (let j = 0, o = 0; j <= rows; j++) {
-    const y = (y0 + j + 0.25) * ky - halfH;
-    for (let i = 0; i <= width; i++, o += 3) {
-      colour((i + 0.25) * kx - halfW, y, rgb);
-      raw[o] = rgb[0];
-      raw[o + 1] = rgb[1];
-      raw[o + 2] = rgb[2];
-    }
-  }
-  const out = new Uint8ClampedArray(width * rows * 4);
-  for (let j = 0, o = 0; j < rows; j++) {
-    for (let i = 0; i < width; i++, o += 4) {
-      const a = (j * stride + i) * 3;
-      const r = a + 3;
-      const d = a + stride * 3;
-      const diff =
-        Math.max(Math.abs(raw[a] - raw[r]), Math.abs(raw[a] - raw[d])) +
-        Math.max(Math.abs(raw[a + 1] - raw[r + 1]), Math.abs(raw[a + 1] - raw[d + 1])) +
-        Math.max(Math.abs(raw[a + 2] - raw[r + 2]), Math.abs(raw[a + 2] - raw[d + 2]));
-      let v0 = raw[a],
-        v1 = raw[a + 1],
-        v2 = raw[a + 2];
-      if (diff > EDGE) {
-        for (let k = 1; k < 4; k++) {
-          colour((i + 0.25 + (k & 1) * 0.5) * kx - halfW, (y0 + j + 0.25 + (k >> 1) * 0.5) * ky - halfH, rgb);
-          v0 += rgb[0];
-          v1 += rgb[1];
-          v2 += rgb[2];
-        }
-        v0 /= 4;
-        v1 /= 4;
-        v2 /= 4;
-      }
-      out[o] = v0;
-      out[o + 1] = v1;
-      out[o + 2] = v2;
-      out[o + 3] = 255;
-    }
-  }
-  return out;
+  return renderSmooth((x, y, rgb) => colour(x * kx - halfW, y * ky - halfH, rgb), width, y0, y1, { dither: true });
 }
 
 export const detailFor = (width: number, height: number) => Math.max(1, Math.max(width, height) / 1400);
