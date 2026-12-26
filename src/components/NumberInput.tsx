@@ -22,6 +22,8 @@ export function NumberInput({ value, min, max, step = 1, blank, onChange, ...res
   const finish = () => {
     if (!draft) return;
     setDraft(null);
+    // The number was changed elsewhere since: that change stays.
+    if (draft.value !== value) return;
     const n = Number(draft.text);
     // Left empty or half typed: the last good number comes back.
     if (draft.text === '' || !Number.isFinite(n) || (blank !== undefined && n === 0)) return;

@@ -34,7 +34,7 @@ export const paletteLock: EffectFn = (src, p, ctx) => {
   if (lock <= 0) return cloneImg(src);
   const colors = Math.round(num(p.colors, 5, 2, 8));
   const mode = Math.round(num(p.mode, 0, 0, 1));
-  const palette = mode === 1 ? generateSeededPalette(createRng(`${ctx.seed}::paletteLock`)) : extractImagePalette(src, colors);
+  const palette = mode === 1 ? generateSeededPalette(createRng(`${ctx.seed}::paletteLock`)) : extractImagePalette(ctx.steady?.colours ?? src, colors);
   const steps = (mode === 1 ? colors : palette.length) - 1;
   const lut = ramp(dress(palette));
 

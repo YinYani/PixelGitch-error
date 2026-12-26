@@ -2,7 +2,7 @@ import type { Rng } from '../engine/glitchRng';
 import { clamp01, mix, TAU } from './core';
 
 /** Colours of one picture. The ramp is read with a triangle wave, so it has no seam. */
-interface Palette {
+export interface Palette {
   /** 1024 linear steps of r, g, b in 0..255. */
   ramp: Float32Array;
   line: [number, number, number];
@@ -13,8 +13,10 @@ const RAMP = 1024;
 
 /** OKLCH → sRGB: equal steps of lightness look equal in every hue. */
 function oklch(l: number, c: number, h: number): [number, number, number] {
-  const a = c * Math.cos(h),
-    b = c * Math.sin(h);
+  return fromLab(l, c * Math.cos(h), c * Math.sin(h));
+}
+
+function fromLab(l: number, a: number, b: number): [number, number, number] {
   const p = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const q = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
@@ -81,4 +83,25 @@ export function createPalette(rng: Rng): Palette {
     line: oklch(rng.range(0.86, 0.96), rng.range(0.04, 0.13), accent),
     ground: oklch(rng.range(0.09, 0.2), rng.range(0.02, 0.06), start + rng.range(-0.5, 0.5)),
   };
+}
+
+/** The palette with all its hues turned by so many degrees; light stays as it was. */
+export function turnedPalette({ ramp, line, ground }: Palette, degrees: number): Palette {
+  const angle = (degrees / 360) * TAU;
+  if (Math.abs(Math.sin(angle / 2)) < 1e-6) return { ramp, line, ground };
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const linear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+  const turn = (r: number, g: number, b: number) => {
+    [r, g, b] = [linear(r), linear(g), linear(b)];
+    const p = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const q = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const l = 0.2104542553 * p + 0.793617785 * q - 0.0040720468 * s;
+    const u = 1.9779984951 * p - 2.428592205 * q + 0.4505937099 * s;
+    const v = 0.0259040371 * p + 0.7827717662 * q - 0.808675766 * s;
+    return fromLab(l, u * cos - v * sin, u * sin + v * cos);
+  };
+  const turned = new Float32Array(ramp.length);
+  for (let i = 0; i < ramp.length; i += 3) turned.set(turn(ramp[i], ramp[i + 1], ramp[i + 2]), i);
+  return { ramp: turned, line: turn(...line), ground: turn(...ground) };
 }

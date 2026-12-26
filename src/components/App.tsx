@@ -12,6 +12,7 @@ import { Preview } from './Preview';
 
 // Loaded when opened: the other tabs do not pay for it.
 const MediaStudio = lazy(() => import('./media/MediaStudio'));
+const VideoStudio = lazy(() => import('./video/VideoStudio'));
 
 function screenSize() {
   return window.innerWidth < 600 ? 'mobile' : window.innerWidth < 1024 ? 'tablet' : 'desktop';
@@ -33,7 +34,8 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closePanels();
-      if (!(e.ctrlKey || e.metaKey)) return;
+      // Video Studio has a history of its own.
+      if (!(e.ctrlKey || e.metaKey) || useUi.getState().mode === 'video') return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) {
         e.preventDefault();
@@ -87,6 +89,10 @@ export function App() {
       ) : mode === 'media' ? (
         <Suspense fallback={null}>
           <MediaStudio />
+        </Suspense>
+      ) : mode === 'video' ? (
+        <Suspense fallback={null}>
+          <VideoStudio />
         </Suspense>
       ) : (
         <>

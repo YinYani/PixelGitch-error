@@ -1,9 +1,9 @@
 import { renderSmooth } from '../engine/antialias';
 import { createRng } from '../engine/glitchRng';
 import { fractalDef, type FractalId } from './catalog';
-import { clamp01, isFinal, smooth, type Built, type Sampler } from './core';
+import { clamp01, isFinal, smooth, swaying, type Built, type Sampler } from './core';
 import { buildHybrid } from './hybrid';
-import { createPalette } from './palette';
+import { createPalette, type Palette } from './palette';
 
 /** 'hybrid' mixes the mathematics of several fractals; otherwise one fractal alone. */
 export type FractalChoice = 'hybrid' | FractalId;
@@ -75,34 +75,42 @@ export function toneCurve(sample: Sampler, halfW: number, halfH: number, side = 
   };
 }
 
-export function createScene(req: SceneRequest): Scene {
+/** How tones become colours. */
+export interface Look extends Palette {
+  cycles: number;
+  shift: number;
+  glow: number;
+  contrast: number;
+}
+
+/** What a scene is made of, for those who move or mix it. */
+export interface Parts extends Built {
+  recipe: FractalId[];
+  kind: string;
+  look: Look;
+}
+
+export function createParts(req: Omit<SceneRequest, 'aspect'>, shape = 0): Parts {
   const rng = createRng(`${req.seed}::fractal::${req.fractal}::${req.attempt}`);
-  const halfW = Math.min(1, req.aspect);
-  const halfH = Math.min(1, 1 / req.aspect);
-  let built: Built;
-  let recipe: FractalId[];
-  let kind = 'single';
-  if (req.fractal === 'hybrid') {
-    const hybrid = buildHybrid(rng.fork('shape'), req.detail);
-    built = hybrid;
-    recipe = hybrid.recipe;
-    kind = hybrid.kind;
-  } else {
-    built = fractalDef(req.fractal).build(rng.fork('shape'), req.detail);
-    recipe = [req.fractal];
-  }
-  const { sample } = built;
-  const look = rng.fork('look');
-  const { ramp, line, ground } = createPalette(look);
-  const curve = toneCurve(sample, halfW, halfH, 56, isFinal(req.detail));
-  const cycles = look.pick([1, 1, 1.5, 2, 2.6]);
-  const shift = look.range(0, 2);
-  const glow = look.range(0.45, 0.95);
-  const contrast = look.range(0.75, 1.1);
-  const s = new Float64Array(4);
-  const colour = (x: number, y: number, rgb: Float64Array) => {
-    sample(x, y, s);
-    let t = curve(s[0]) * cycles + shift;
+  const own = req.fractal !== 'hybrid' && 'bends' in fractalDef(req.fractal);
+  const form = shape && !own ? swaying(rng.fork('shape'), shape) : rng.fork('shape');
+  const hybrid = req.fractal === 'hybrid' ? buildHybrid(form, req.detail) : null;
+  const built: Built = hybrid ?? fractalDef(req.fractal as FractalId).build(form, req.detail, shape);
+  const paint = rng.fork('look');
+  const look = {
+    ...createPalette(paint),
+    cycles: paint.pick([1, 1, 1.5, 2, 2.6]),
+    shift: paint.range(0, 2),
+    glow: paint.range(0.45, 0.95),
+    contrast: paint.range(0.75, 1.1),
+  };
+  return { ...built, look, recipe: hybrid?.recipe ?? [req.fractal as FractalId], kind: hybrid?.kind ?? 'single' };
+}
+
+/** Colours a point: `tone` is 0..1, `s` holds the line, shade and body of the sampler. */
+export function pigment({ ramp, line, ground, cycles, shift, glow, contrast }: Look) {
+  return (tone: number, s: Float64Array, rgb: Float64Array) => {
+    let t = tone * cycles + shift;
     t -= 2 * Math.floor(t / 2);
     if (t > 1) t = 2 - t;
     const p = t * 1024;
@@ -122,7 +130,22 @@ export function createScene(req: SceneRequest): Scene {
       rgb[c] = v + (line[c] - v) * edge;
     }
   };
-  return { colour, recipe, kind, note: built.note ?? '', halfW, halfH };
+}
+
+/** Half of the frame on both sides; the long one is 1. */
+export const halves = (aspect: number) => ({ halfW: Math.min(1, aspect), halfH: Math.min(1, 1 / aspect) });
+
+export function createScene(req: SceneRequest): Scene {
+  const { halfW, halfH } = halves(req.aspect);
+  const { sample, look, recipe, kind, note } = createParts(req);
+  const curve = toneCurve(sample, halfW, halfH, 56, isFinal(req.detail));
+  const paint = pigment(look);
+  const s = new Float64Array(4);
+  const colour = (x: number, y: number, rgb: Float64Array) => {
+    sample(x, y, s);
+    paint(curve(s[0]), s, rgb);
+  };
+  return { colour, recipe, kind, note: note ?? '', halfW, halfH };
 }
 
 interface Quality {
@@ -230,3 +253,14 @@ export function renderRows(scene: Scene, width: number, height: number, y0: numb
 }
 
 export const detailFor = (width: number, height: number) => Math.max(1, Math.max(width, height) / 1400);
+
+/** The first candidate of a seed that looks good, or else the best of them. */
+export function bestAttempt(base: Pick<SceneRequest, 'seed' | 'fractal' | 'aspect'>): number {
+  let best = { attempt: 0, score: -1 };
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const { good, score } = judge(createScene({ ...base, attempt, detail: JUDGE_DETAIL }));
+    if (good) return attempt;
+    if (score > best.score) best = { attempt, score };
+  }
+  return best.attempt;
+}

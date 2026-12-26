@@ -1,4 +1,4 @@
-import { clamp01, logRange, relief, TAU, withCamera, type Build, type Sampler } from './core';
+import { clamp01, closeness, logRange, relief, TAU, withCamera, type Build, type Closeness, type Sampler } from './core';
 
 /**
  * Limit set of a two-generator Kleinian group on the Maskit slice (the pictures
@@ -6,11 +6,12 @@ import { clamp01, logRange, relief, TAU, withCamera, type Build, type Sampler } 
  * moved back into the fundamental strip again and again, and the derivative of
  * all the moves tells how far the limit set is.
  */
-function kleinianSampler(a: number, b: number, iterations: number, scale: number): Sampler {
+function kleinianSampler(a: number, b: number, steps: number, scale: number, near: Closeness): Sampler {
   const f = b < 0 ? -1 : 1;
   const k = 7.2 - (1.95 - a) * 15;
   const shear = (f * b) / a;
   return (px, py, out) => {
+    const iterations = steps + near.levels * 8;
     let x = px;
     // The strip 0 < y < a holds the whole pattern; beyond it the mirror image goes on.
     let y = py / a;
@@ -43,7 +44,7 @@ function kleinianSampler(a: number, b: number, iterations: number, scale: number
       df *= ir;
       const ex = x - llx,
         ey = y - lly;
-      if (ex * ex + ey * ey < 1e-9) break;
+      if (ex * ex + ey * ey < 1e-9 / near.closer) break;
       if (y < 0 || y > a) break;
       llx = lx;
       lly = ly;
@@ -51,7 +52,7 @@ function kleinianSampler(a: number, b: number, iterations: number, scale: number
       ly = y;
     }
     const inside = Math.min(Math.max(0, Math.min(y, a - y)), 0.3);
-    const de = inside / Math.max(df, 2) / scale;
+    const de = inside / Math.max(df, 2) / (scale / near.closer);
     out[0] = Math.log(trap + 1e-6) * 0.9 + n * 0.16 + (turns & 1) * 0.5;
     out[1] = Math.exp(-de * 260) * 0.7;
     out[2] = clamp01(0.3 + 0.62 * Math.sqrt(trap));
@@ -64,8 +65,10 @@ export const kleinian: Build = (rng) => {
   const b = rng.range(-0.16, 0.16);
   const scale = logRange(rng, 0.16, 0.95);
   const cam = { cx: rng.range(-1, 1), cy: rng.range(0.25, a - 0.25), scale, angle: rng.range(0, TAU) };
+  const { near, focus } = closeness();
   return {
-    sample: withCamera(cam, kleinianSampler(a, b, 60, scale)),
+    focus,
+    sample: withCamera(cam, kleinianSampler(a, b, 60, scale, near)),
     note: `t = ${a.toFixed(3)} ${b < 0 ? '−' : '+'} ${Math.abs(b).toFixed(3)}i`,
   };
 };
@@ -110,6 +113,7 @@ export const apollonian: Build = (rng) => {
   const mx = mr * Math.cos(mt),
     my = mr * Math.sin(mt);
   const scale = logRange(rng, 0.12, 0.62);
+  const { near, focus } = closeness();
   const sample: Sampler = (px, py, out) => {
     // z → (z + m) / (1 + m̄ z) keeps the unit circle in place.
     const ar = px + mx,
@@ -160,7 +164,7 @@ export const apollonian: Build = (rng) => {
     }
     const c = base[own];
     const q = own === 0 ? 0 : 1 - Math.hypot(x - c.x, y - c.y) / c.r;
-    const de = edge / der / scale;
+    const de = (edge / der / scale) * near.closer;
     out[0] = outer + depth * 0.8 + own * 0.9 + word * 0.3;
     out[1] = Math.exp(-de * 150);
     out[2] = clamp01(relief((x - c.x) * 0.9, (y - c.y) * 0.9) * 0.85 + 0.15 * q);
@@ -169,6 +173,7 @@ export const apollonian: Build = (rng) => {
   const at = rng.range(0, TAU);
   const far = rng.range(0, Math.max(0, 0.85 - scale * 0.5));
   return {
+    focus,
     sample: withCamera({ cx: far * Math.cos(at), cy: far * Math.sin(at), scale, angle: rng.range(0, TAU) }, sample),
     note: `|m| = ${mr.toFixed(2)}`,
   };

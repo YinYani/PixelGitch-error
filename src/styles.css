@@ -3,6 +3,9 @@
 @import './styles/layout.css';
 @import './styles/panels.css';
 @import './styles/studios.css';
+@import './styles/video.css';
+@import './styles/masks.css';
+@import './styles/drawn.css';
 @import './styles/glass.css';
 @import './styles/dropdown.css';
 @import './styles/motion.css';

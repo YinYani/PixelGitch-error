@@ -45,6 +45,9 @@ export function downloadBlob(blob: Blob, filename: string): void {
 /** The name of a file without its extension. */
 export const fileStem = (name: string, fallback = 'image') => name.replace(/\.[^.]+$/, '') || fallback;
 
-export const resultFilename = (sourceName: string, extension: string) => `${fileStem(sourceName)}-PixelGitch-error.${extension}`;
+/** For names that are not names of files: a dot in them is a part of the name. */
+export const titledFilename = (title: string, extension: string) => `${title.trim() || 'video'}-PixelGitch-error.${extension}`;
+
+export const resultFilename = (sourceName: string, extension: string) => titledFilename(fileStem(sourceName), extension);
 
 export const exportFilename = (sourceName: string, format: ExportFormat) => resultFilename(sourceName, FORMAT_EXT[format]);

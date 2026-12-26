@@ -1,4 +1,4 @@
-import type { FFmpeg } from '@ffmpeg/ffmpeg';
+import type { FFFSType, FFmpeg } from '@ffmpeg/ffmpeg';
 import coreUrl from '@ffmpeg/core?url';
 import wasmUrl from '@ffmpeg/core/wasm?url';
 
@@ -11,6 +11,8 @@ const CORE_BYTES = 34_716_119;
 /** Files go into the 32-bit memory of WebAssembly together with the result. */
 const FFMPEG_MAX_INPUT = 1024 ** 3;
 const IDLE_MS = 90000;
+/** Where files that are read in place appear. */
+export const IN_PLACE = '/media';
 
 export type Stage = 'download' | 'start' | 'work';
 
@@ -78,7 +80,10 @@ async function load(signal: AbortSignal, on: FfmpegEvents): Promise<FFmpeg> {
 
 interface FfmpegJob {
   inputs: { name: string; data: Blob }[];
-  args: string[] | ((probe: (name: string) => Promise<boolean>) => Promise<string[]>);
+  /** Files read from the disk piece by piece, however big; FFmpeg sees them as /media/name. */
+  inPlace?: { name: string; data: Blob }[];
+  /** `sound` gives FFmpeg's own words about the sound of a file, or null when it has none. */
+  args: string[] | ((sound: (name: string) => Promise<string | null>) => Promise<string[]>);
   /** Exact name, or a name with %05d for a numbered series. */
   output: string;
 }
@@ -109,15 +114,24 @@ async function perform(job: FfmpegJob, signal: AbortSignal, on: FfmpegEvents): P
   signal.addEventListener('abort', stop);
   ff.on('log', onLog);
   const before = new Set((await ff.listDir('/')).map((f) => f.name));
+  let mounted = false;
   try {
+    if (job.inPlace?.length) {
+      if (!before.has(IN_PLACE.slice(1))) await ff.createDir(IN_PLACE);
+      await ff.mount('WORKERFS' as FFFSType, { blobs: job.inPlace }, IN_PLACE);
+      mounted = true;
+    }
     for (const f of job.inputs) await ff.writeFile(f.name, new Uint8Array(await f.data.arrayBuffer()), { transfer: true });
     check();
-    const hasSound = async (name: string) => {
-      const at = lines.length;
+    const sound = async (name: string) => {
+      let found: string | null = null;
+      const look = ({ message }: { message: string }) => (found ??= /Stream #.*Audio:/.test(message) ? message : null);
+      ff.on('log', look);
       await ff.exec(['-hide_banner', '-i', name]);
-      return lines.slice(at).some((l) => /Stream #.*Audio:/.test(l));
+      ff.off('log', look);
+      return found;
     };
-    const args = typeof job.args === 'function' ? await job.args(hasSound) : job.args;
+    const args = typeof job.args === 'function' ? await job.args(sound) : job.args;
     on.progress?.('work', 0);
     ff.on('progress', onProgress);
     const code = await ff.exec(['-hide_banner', '-y', ...args]);
@@ -154,6 +168,7 @@ async function perform(job: FfmpegJob, signal: AbortSignal, on: FfmpegEvents): P
     if (engine === ff) {
       ff.off('log', onLog);
       ff.off('progress', onProgress);
+      if (mounted) await ff.unmount(IN_PLACE).catch(shutDown);
       for (const f of await ff.listDir('/').catch(() => []))
         if (!f.isDir && !before.has(f.name)) await ff.deleteFile(f.name).catch(() => {});
     }

@@ -195,6 +195,7 @@ export const entropy: EffectFn = (src, p, ctx) => {
   const cool = Math.min(1, p.decay / 100);
   const m = motion(ctx.anim);
   const l = look(src);
+  const map = ctx.steady ? look(ctx.steady.places) : l;
   const long = Math.max(w, h);
   const spots = 3 + Math.round(heat * 6);
   const spot = Array.from({ length: spots }, (_, k) => {
@@ -205,7 +206,7 @@ export const entropy: EffectFn = (src, p, ctx) => {
     for (let q = 0; q < 7; q++) {
       const u = 0.05 + 0.9 * hash2(ctx.seed + 90, k, q * 2),
         v = 0.05 + 0.9 * hash2(ctx.seed + 90, k, q * 2 + 1);
-      const score = at(l.busy, u, v) + 0.7 * at(l.soft, u, v) + 0.3 * hash2(ctx.seed + 91, k, q);
+      const score = at(map.busy, u, v) + 0.7 * at(map.soft, u, v) + 0.3 * hash2(ctx.seed + 91, k, q);
       if (score > best) {
         best = score;
         bx = u;
@@ -315,7 +316,7 @@ export const cataclysm: EffectFn = (src, p, ctx) => {
   const m = motion(ctx.anim);
   const l = look(src);
   const long = Math.max(w, h);
-  const [fu, fv] = focus(src, ctx.seed);
+  const [fu, fv] = focus(ctx.steady?.places ?? src, ctx.seed);
   const cx = fu * (w / long) + 0.02 * m.wave(),
     cy = fv * (h / long) + 0.02 * m.wave(1.6);
   const run = m.travel(Math.PI * 2, 2);
@@ -476,7 +477,7 @@ export const voidEffect: EffectFn = (src, p, ctx) => {
   // One Schwarzschild radius in pixels, and how far behind the hole the picture is.
   const unit = shadow / SHADOW;
   const depth = 3 + 0.2 * Math.max(1, p.mass);
-  const [fu, fv] = focus(src, ctx.seed);
+  const [fu, fv] = focus(ctx.steady?.places ?? src, ctx.seed);
   // At rest it hangs next to the subject; in motion it flies across the picture and back.
   const hu = 0.5 + (0.5 - fu) * 0.75,
     hv = 0.46 + (0.5 - fv) * 0.5;

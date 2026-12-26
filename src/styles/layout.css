@@ -10,7 +10,8 @@
 }
 .app.is-backgrounds,
 .app.is-gif,
-.app.is-media {
+.app.is-media,
+.app.is-video {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'top' 'center';
 }

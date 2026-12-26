@@ -30,7 +30,7 @@ export interface SourceImage {
 
 export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
-export type AppMode = 'editor' | 'backgrounds' | 'gif' | 'media';
+export type AppMode = 'editor' | 'backgrounds' | 'gif' | 'media' | 'video';
 
 /** How a picture is looked at: null zoom = fitted, x and y = shift from the middle in CSS pixels. */
 export interface ZoomView {

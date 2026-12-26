@@ -1,4 +1,5 @@
 import type { Img } from '../effects/types';
+import { runChain, type Chain } from '../video/chain';
 import { decodeGif } from './decode';
 import { encodeFrame, frameColors, GIF_TRAILER, gifHeader, type GifOptions, type RGB } from './encode';
 import type { Layer } from './layers';
@@ -18,6 +19,8 @@ export interface Tasks {
   frame: { ask: Moment & { key?: string }; answer: Img };
   check: { ask: { base: Img; layer: Layer; seed: number }; answer: LayerCheck | null };
   colors: { ask: Moment & { matte: GifOptions['matte'] }; answer: ReturnType<typeof frameColors> };
+  /** Effects of a video layer, one after another. */
+  chain: { ask: Chain; answer: { img: Img; broken: [string, string][] } };
   gif: {
     ask: Moment & { options: Pick<GifOptions, 'quality' | 'matte'>; delay: number; palette: RGB[] | null };
     /** `broken`: layers that could not be drawn, uid → reason. */
@@ -48,6 +51,10 @@ export function runTask(req: TaskRequest, part?: (share: number) => void): { ans
   if (req.kind === 'check') {
     const { base, layer, seed } = req.ask;
     return { answer: checkLayer(base, layer, seed), transfer: [] };
+  }
+  if (req.kind === 'chain') {
+    const done = runChain(req.ask);
+    return { answer: done, transfer: [done.img.data.buffer as ArrayBuffer] };
   }
   const { base, layers, seed, t } = req.ask;
   const key = req.kind === 'frame' ? req.ask.key : undefined;

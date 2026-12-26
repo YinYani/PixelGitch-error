@@ -1,4 +1,4 @@
-import type { Img } from '../effects/types';
+import type { Img, Steady } from '../effects/types';
 import { cloneImg, createImg } from '../effects/util';
 import { generateBackground, type BackgroundStyle } from '../engine/background';
 import { REFERENCE_SIDE } from '../engine/pipeline';
@@ -58,7 +58,7 @@ function layerKey(layer: Layer, t: number, seed: number): string {
 }
 
 /** Produces the layer's own picture from the one it is applied to. */
-function layerImage(below: Img, layer: Layer, t: number, seed: number): Img {
+function layerImage(below: Img, layer: Layer, t: number, seed: number, steady?: Steady): Img {
   const anim = layerAnim(layer, t);
   const scale = Math.max(below.width, below.height) / REFERENCE_SIDE;
   if (layer.kind === 'background') {
@@ -68,7 +68,7 @@ function layerImage(below: Img, layer: Layer, t: number, seed: number): Img {
     return picture;
   }
   const def = effectDef(layer.ref)!;
-  const out = def.fn(below, layerParams(layer), { scale, seed, g: 1, h: 0.5, anim });
+  const out = def.fn(below, layerParams(layer), { scale, seed, g: 1, h: 0.5, anim, steady });
   const own = out === below ? cloneImg(out) : out;
   // The JPEG codec has no alpha channel; give the picture its transparency back.
   if (layer.ref === 'jpegCorrupt') for (let i = 3; i < own.data.length; i += 4) own.data[i] = below.data[i];
@@ -188,13 +188,15 @@ interface Options {
   onBroken?: (layer: Layer, reason: string) => void;
   /** Called after every layer with the share of the work that is done. */
   onLayer?: (share: number) => void;
+  /** For a frame of a video: its clip. */
+  steady?: Steady;
 }
 
 /**
  * One frame of the composition at loop time t. `base` is never modified, and the
  * preview and the export both call exactly this function.
  */
-export function renderFrame(base: Img, layers: readonly Layer[], t: number, seed: number, { kept, onBroken, onLayer }: Options = {}): Img {
+export function renderFrame(base: Img, layers: readonly Layer[], t: number, seed: number, { kept, onBroken, onLayer, steady }: Options = {}): Img {
   const active = layers.filter((l) => l.enabled && l.opacity > 0);
   const under = active.filter(behindPicture);
   const over = active.filter((l) => !behindPicture(l));
@@ -206,7 +208,7 @@ export function renderFrame(base: Img, layers: readonly Layer[], t: number, seed
   const laid = (from: Img, l: Layer, onto: Img = from): Img | null => {
     const presence = layerPresence(l, t);
     if (presence === 0) return null;
-    const make = () => layerImage(from, l, t, seed);
+    const make = () => layerImage(from, l, t, seed, steady);
     try {
       const own = kept ? kept.cache.get(`${l.kind === 'background' ? size : below}|${layerKey(l, t, seed)}`, make) : make();
       return composite(onto, own, l, base, presence);

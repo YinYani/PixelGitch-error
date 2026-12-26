@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { downloadBlob } from '../../engine/export';
 import { useT, type TextKey } from '../../i18n';
 import { sendTo } from '../../media/image';
-import { Cancelled } from '../../media/ffmpeg';
+import { problemOf, type Problem } from '../../media/problems';
 import { useMedia } from '../../store/media';
 import { NumberInput } from '../NumberInput';
 import { useUi, type AppMode, type SourceImage } from '../../store/ui';
@@ -23,7 +23,7 @@ interface Work {
 /** One running operation of a tab: progress, cancel, and an error in plain words. */
 export function useWork() {
   const [work, setWork] = useState<Work | null>(null);
-  const [problem, setProblem] = useState<{ text: TextKey; detail?: string } | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const current = useRef<AbortController | null>(null);
   useEffect(() => () => current.current?.abort(), []);
   const cancel = () => current.current?.abort();
@@ -38,13 +38,7 @@ export function useWork() {
       await job(mine.signal, (w) => live() && setWork(w));
     } catch (err) {
       if (!live()) return;
-      const message = err instanceof Error ? err.message : String(err);
-      if (err instanceof Cancelled || mine.signal.aborted) setProblem({ text: 'Stopped' });
-      else if (/memory|alloc|too large/i.test(message))
-        setProblem({ text: 'The picture or file is too big for this device. Choose a smaller size.' });
-      else if (message === 'ffmpeg-load' || message === 'ai-load' || /fetch|import/i.test(message))
-        setProblem({ text: 'Could not download the tool. Check the internet and try again.' });
-      else setProblem({ text: 'It did not work. Try other settings.', detail: message });
+      setProblem(mine.signal.aborted ? { text: 'Stopped' } : problemOf(err));
     } finally {
       if (live()) {
         current.current = null;

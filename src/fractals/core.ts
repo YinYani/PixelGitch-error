@@ -36,6 +36,17 @@ export function withCamera(cam: Camera, sample: Sampler): Sampler {
   return (x, y, out) => sample(cx + x * c - y * s, cy + x * s + y * c, out);
 }
 
+/** How close the camera is now; samplers read it for the width of lines and the number of steps. */
+export interface Closeness {
+  closer: number;
+  /** The same in doublings. */
+  levels: number;
+}
+export function closeness(): { near: Closeness; focus: (closer: number) => void } {
+  const near = { closer: 1, levels: 0 };
+  return { near, focus: (closer) => void ((near.closer = closer), (near.levels = Math.max(0, Math.log2(closer)))) };
+}
+
 /** Log-uniform random number: every zoom level is equally likely. */
 export const logRange = (rng: Rng, a: number, b: number) => Math.exp(rng.range(Math.log(a), Math.log(b)));
 
@@ -377,7 +388,31 @@ export interface Built {
   sample: Sampler;
   /** Human-readable numbers of this instance, shown with the recipe. */
   note?: string;
+  /** The camera came this many times closer than it was built for: finer lines, more steps. */
+  focus?: (closer: number) => void;
 }
 
-/** `detail` ≥ 1 grows the resolution of point clouds for large exports. */
-export type Build = (rng: Rng, detail: number) => Built;
+/**
+ * `detail` ≥ 1 grows the resolution of point clouds for large exports. `shape`
+ * bends the formula itself, for formulas that `swaying` numbers would make jump;
+ * whole numbers are the original.
+ */
+export type Build = (rng: Rng, detail: number, shape?: number) => Built;
+
+/** How far `swaying` numbers go from their places, as a share of their range. */
+const SWAY = 0.05;
+
+/** The same random numbers, but those of ranges sway around their places; after `phase` 1 all are back. */
+export function swaying(rng: Rng, phase: number): Rng {
+  let count = 0;
+  return {
+    ...rng,
+    range: (min, max) => {
+      const own = hash(count++, 11, 5);
+      let u = rng.next() + SWAY * (Math.sin(TAU * (phase + own)) - Math.sin(TAU * own));
+      u = u < 0 ? -u : u > 1 ? 2 - u : u;
+      return min + u * (max - min);
+    },
+    fork: (salt) => swaying(rng.fork(salt), phase),
+  };
+}

@@ -13,14 +13,16 @@ interface FractalDef {
   id: string;
   label: TextKey;
   build: Build;
+  /** The formula knows by itself how to bend; its random numbers stay as they are. */
+  bends?: true;
 }
 
 export const FRACTALS = [
-  { id: 'mandelbrot', label: 'Mandelbrot Set', build: mandelbrot },
-  { id: 'julia', label: 'Julia Set', build: julia },
-  { id: 'burningShip', label: 'Burning Ship', build: burningShip },
-  { id: 'tricorn', label: 'Tricorn', build: tricorn },
-  { id: 'multibrot', label: 'Multibrot', build: multibrot },
+  { id: 'mandelbrot', label: 'Mandelbrot Set', build: mandelbrot, bends: true },
+  { id: 'julia', label: 'Julia Set', build: julia, bends: true },
+  { id: 'burningShip', label: 'Burning Ship', build: burningShip, bends: true },
+  { id: 'tricorn', label: 'Tricorn', build: tricorn, bends: true },
+  { id: 'multibrot', label: 'Multibrot', build: multibrot, bends: true },
   { id: 'mandelbox', label: 'Mandelbox', build: mandelbox },
   { id: 'mandelbulb', label: 'Mandelbulb', build: mandelbulb },
   { id: 'quaternionJulia', label: 'Quaternion Julia', build: quaternionJulia },

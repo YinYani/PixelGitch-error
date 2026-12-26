@@ -1,5 +1,5 @@
 import type { Rng } from '../engine/glitchRng';
-import { clamp01, logRange, relief, TAU, withCamera, type Build, type Built, type Sampler } from './core';
+import { clamp01, closeness, logRange, relief, TAU, withCamera, type Build, type Built, type Closeness, type Sampler } from './core';
 
 /**
  * Fractals of iterated maps of the complex plane. Next to every orbit runs its
@@ -15,17 +15,111 @@ interface MapSpec {
   conj?: boolean;
   /** Fixed constant = Julia plane; otherwise the pixel itself is the constant. */
   julia?: [number, number];
+  /** Where orbits of the parameter plane start; nothing = at zero, as usual. */
+  start?: [number, number];
 }
+
+/** A closed way of `phase` 0..1 that begins in zero. */
+const round = (phase: number, reach: number): [number, number] => [reach * (Math.cos(TAU * phase) - 1), reach * Math.sin(TAU * phase)];
+
+/** Another start of the orbits bends the whole set; the closer the view, the less is needed. */
+const bent = (spec: MapSpec, shape: number, scale: number): MapSpec =>
+  shape ? { ...spec, start: round(shape, Math.min(0.5, (2 * scale) ** (1 / spec.power)) / 2) } : spec;
 
 const BAILOUT = 1e4;
 const LOG_BAILOUT = Math.log(BAILOUT) / 2;
 
-function escapeSampler(spec: MapSpec, iterations: number, scale: number): Sampler {
-  const { power, abs, conj, julia } = spec;
+/** Every doubling of the size needs so many steps more. */
+const STEPS_PER_LEVEL = 27;
+
+/**
+ * The same as below for z^p + c alone, the commonest maps, and a good deal faster: here the
+ * Jacobian is a turn with a stretch, so two of its numbers say it all. Every number comes
+ * out exactly as from the long way, for the operations and their order are the same.
+ */
+function plainSampler({ power, julia, start }: MapSpec, steps: number, scale: number, near?: Closeness): Sampler {
+  const logP = Math.log(power);
+  const add = julia ? 0 : 1;
+  return (px, py, out) => {
+    const iterations = near ? steps + Math.round(near.levels * STEPS_PER_LEVEL) : steps;
+    const cr = julia ? julia[0] : px;
+    const ci = julia ? julia[1] : py;
+    let x = julia ? px : start ? start[0] : cr;
+    let y = julia ? py : start ? start[1] : ci;
+    let n = julia || start ? 0 : 1;
+    let a = julia || !start ? 1 : 0;
+    let b = 0;
+    let r2 = x * x + y * y;
+    let trap = 1e9;
+    let trapX = 0;
+    if (power === 2) {
+      for (; n < iterations && r2 < BAILOUT; n++) {
+        const wr = x * 2;
+        const wi = y * 2;
+        const nx = x * x - y * y + cr;
+        y = x * y + y * x + ci;
+        x = nx;
+        const na = wr * a + wi * b + add;
+        b = wr * b - wi * a;
+        a = na;
+        r2 = x * x + y * y;
+        if (r2 < trap) {
+          trap = r2;
+          trapX = x;
+        }
+      }
+    } else {
+      for (; n < iterations && r2 < BAILOUT; n++) {
+        let wr = x;
+        let wi = y;
+        for (let k = 2; k < power; k++) {
+          const t = wr * x - wi * y;
+          wi = wr * y + wi * x;
+          wr = t;
+        }
+        const nx = wr * x - wi * y + cr;
+        y = wr * y + wi * x + ci;
+        x = nx;
+        wr *= power;
+        wi *= power;
+        const na = wr * a + wi * b + add;
+        b = wr * b - wi * a;
+        a = na;
+        r2 = x * x + y * y;
+        if (r2 < trap) {
+          trap = r2;
+          trapX = x;
+        }
+      }
+    }
+    if (r2 < BAILOUT) {
+      const t = Math.sqrt(trap);
+      out[0] = 1.5 * Math.log(t + 1e-3) + 0.6 * trapX;
+      out[1] = 0;
+      out[2] = clamp01(0.3 + 0.5 * t);
+      out[3] = 1;
+      return;
+    }
+    const r = Math.sqrt(r2);
+    const gx = (a * x - b * y) / r;
+    const gy = (b * x + a * y) / r;
+    const g = Math.hypot(gx, gy) + 1e-30;
+    const dist = ((r * Math.log(r)) / g / scale) * (near ? near.closer : 1);
+    out[0] = n + 1 - Math.log(Math.log(r) / LOG_BAILOUT) / logP;
+    out[1] = Math.exp(-dist * 160);
+    out[2] = relief((gx / g) * 1.1, (gy / g) * 1.1);
+    out[3] = 1;
+  };
+}
+
+function escapeSampler(spec: MapSpec, steps: number, scale: number, near?: Closeness): Sampler {
+  const { power, abs, conj, julia, start } = spec;
+  if (!abs && !conj) return plainSampler(spec, steps, scale, near);
   const logP = Math.log(power);
   return (px, py, out) => {
-    let x = julia ? px : 0;
-    let y = julia ? py : 0;
+    const iterations = near ? steps + Math.round(near.levels * STEPS_PER_LEVEL) : steps;
+    let x = julia ? px : start ? start[0] : 0;
+    let y = julia ? py : start ? start[1] : 0;
     const cr = julia ? julia[0] : px;
     const ci = julia ? julia[1] : py;
     const add = julia ? 0 : 1;
@@ -38,7 +132,7 @@ function escapeSampler(spec: MapSpec, iterations: number, scale: number): Sample
     let trap = 1e9;
     let trapAngle = 0;
     // The first step of z = 0 is c itself, for any power.
-    if (!julia) {
+    if (!julia && !start) {
       x = cr;
       y = ci;
       a = d = 1;
@@ -101,7 +195,7 @@ function escapeSampler(spec: MapSpec, iterations: number, scale: number): Sample
     const gx = (a * x + c * y) / r;
     const gy = (b * x + d * y) / r;
     const g = Math.hypot(gx, gy) + 1e-30;
-    const dist = (r * Math.log(r)) / g / scale;
+    const dist = ((r * Math.log(r)) / g / scale) * (near ? near.closer : 1);
     out[0] = n + 1 - Math.log(Math.log(r) / LOG_BAILOUT) / logP;
     out[1] = Math.exp(-dist * 160);
     out[2] = relief((gx / g) * 1.1, (gy / g) * 1.1);
@@ -150,23 +244,25 @@ function findCoast(spec: MapSpec, rng: Rng): [number, number] {
   return [-0.7436, 0.1318];
 }
 
-function parameterPlane(spec: MapSpec, rng: Rng, minZoom: number): Built {
+function parameterPlane(spec: MapSpec, rng: Rng, minZoom: number, shape = 0): Built {
   const [cx, cy] = findCoast(spec, rng);
   const scale = logRange(rng, minZoom, 0.5);
   const off = scale * 0.35;
   const cam = { cx: cx + rng.range(-off, off), cy: cy + rng.range(-off, off), scale, angle: rng.range(0, TAU) };
   const iterations = Math.round(140 + 55 * Math.log10(1 / scale) * 1.6);
+  const { near, focus } = closeness();
   return {
-    sample: withCamera(cam, escapeSampler(spec, iterations, scale)),
+    focus,
+    sample: withCamera(cam, escapeSampler(bent(spec, shape, scale), iterations, scale, near)),
     note: `c = ${cx.toFixed(5)} ${cy < 0 ? '−' : '+'} ${Math.abs(cy).toFixed(5)}i, ×${(1.5 / scale).toFixed(0)}`,
   };
 }
 
-export const mandelbrot: Build = (rng) => parameterPlane({ power: 2 }, rng, 2e-5);
-export const tricorn: Build = (rng) => parameterPlane({ power: 2, conj: true }, rng, 0.02);
+export const mandelbrot: Build = (rng, _, shape) => parameterPlane({ power: 2 }, rng, 2e-5, shape);
+export const tricorn: Build = (rng, _, shape) => parameterPlane({ power: 2, conj: true }, rng, 0.02, shape);
 
 /** The fleet: the big ship, or one of its copies sailing along the antenna on the left. */
-export const burningShip: Build = (rng) => {
+export const burningShip: Build = (rng, _, shape = 0) => {
   const spec: MapSpec = { power: 2, abs: true };
   const whole = rng.next() < 0.3;
   const place = whole
@@ -185,28 +281,34 @@ export const burningShip: Build = (rng) => {
     scale,
     angle: rng.range(-0.35, 0.35),
   };
+  const { near, focus } = closeness();
   return {
-    sample: withCamera(cam, escapeSampler(spec, whole ? 160 : 260, scale)),
+    focus,
+    sample: withCamera(cam, escapeSampler(bent(spec, shape, scale), whole ? 160 : 260, scale, near)),
     note: `c ≈ ${place[0]} − ${-place[1]}i, ×${(1.5 / scale).toFixed(0)}`,
   };
 };
-export const multibrot: Build = (rng) => {
+export const multibrot: Build = (rng, _, shape) => {
   const power = rng.int(3, 6);
-  const built = parameterPlane({ power }, rng, 2e-4);
+  const built = parameterPlane({ power }, rng, 2e-4, shape);
   return { ...built, note: `z^${power} + c, ${built.note}` };
 };
 
-export const julia: Build = (rng) => {
+export const julia: Build = (rng, _, shape = 0) => {
   const power = rng.next() < 0.75 ? 2 : 3;
   const [cr, ci] = findCoast({ power }, rng);
   // A step outwards keeps the picture lacy instead of a solid blob.
   const push = rng.range(1, 1.015);
-  const c: [number, number] = [cr * push, ci * push];
+  // The constant walks around a small circle outside of the coast.
+  const [out, side] = round(shape, 0.012 / Math.hypot(cr, ci));
+  const c: [number, number] = [cr * (push - out) - ci * side, ci * (push - out) + cr * side];
   const scale = logRange(rng, 0.12, 1.25);
   const near = Math.min(0.7, scale);
   const cam = { cx: rng.range(-1, 1) * (0.75 - near), cy: rng.range(-1, 1) * (0.75 - near), scale, angle: rng.range(0, TAU) };
+  const { near: lens, focus } = closeness();
   return {
-    sample: withCamera(cam, escapeSampler({ power, julia: c }, 420, scale)),
+    focus,
+    sample: withCamera(cam, escapeSampler({ power, julia: c }, 420, scale, lens)),
     note: `z^${power} + (${c[0].toFixed(4)} ${c[1] < 0 ? '−' : '+'} ${Math.abs(c[1]).toFixed(4)}i)`,
   };
 };
@@ -258,13 +360,15 @@ export const fatou: Build = (rng) => {
   }
   const eps = 1e-3;
   const logM = Math.log(mult) / period;
-  const outer = escapeSampler({ power: 2, julia: [cr, ci] }, 160, 1);
+  const { near, focus } = closeness();
+  const outer = escapeSampler({ power: 2, julia: [cr, ci] }, 160, 1, near);
   const sample: Sampler = (x, y, out) => {
     let zx = x,
       zy = y,
       dx = 1,
       dy = 0;
-    for (let n = 0; n < 420; n++) {
+    const most = 420 + near.levels * STEPS_PER_LEVEL;
+    for (let n = 0; n < most; n++) {
       const ex = zx - wx,
         ey = zy - wy;
       const d = Math.hypot(ex, ey);
@@ -274,7 +378,7 @@ export const fatou: Build = (rng) => {
         const gy = ey * dx - ex * dy;
         const g = Math.hypot(gx, gy) + 1e-30;
         out[0] = smoothN * 0.9 + (n % period) * 7;
-        out[1] = Math.exp(-(d / Math.hypot(dx, dy)) * 5e4) * 0.8;
+        out[1] = Math.exp(-(d / Math.hypot(dx, dy)) * 5e4 * near.closer) * 0.8;
         out[2] = relief((gx / g) * 0.9, (gy / g) * 0.9);
         out[3] = 1;
         return;
@@ -293,6 +397,7 @@ export const fatou: Build = (rng) => {
   const scale = rng.range(0.45, 1.15);
   const free = Math.max(0, 0.9 - scale);
   return {
+    focus,
     sample: withCamera({ cx: rng.range(-free, free), cy: rng.range(-free, free), scale, angle: rng.range(0, TAU) }, sample),
     note: `z² + (${cr.toFixed(3)} ${ci < 0 ? '−' : '+'} ${Math.abs(ci).toFixed(3)}i), p = ${period}, |λ| = ${mult.toFixed(2)}`,
   };

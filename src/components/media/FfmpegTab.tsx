@@ -95,9 +95,9 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
           args:
             s.tool !== 'join' || s.mute
               ? plan.args
-              : async (hasSound) => {
+              : async (soundOf) => {
                   const sound: boolean[] = [];
-                  for (const n of names) sound.push(await hasSound(n));
+                  for (const n of names) sound.push((await soundOf(n)) !== null);
                   return planTool(s, names, sound).args;
                 },
         },

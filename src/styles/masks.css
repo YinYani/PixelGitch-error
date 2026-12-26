@@ -1,0 +1,70 @@
+/* Masks of Video Studio */
+.mask-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.mask-row .btn:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mask-form {
+  align-self: center;
+  color: var(--text-soft);
+  font-size: var(--text-sm);
+}
+.mask-handles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.mask-handles.is-drawing {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.mask-line {
+  fill: none;
+  stroke: var(--c-warning);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.mask-line.is-chosen {
+  fill: transparent;
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+  pointer-events: all;
+  cursor: move;
+  touch-action: none;
+}
+.mask-line.is-open {
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+}
+.mask-arm {
+  stroke: var(--c-warning);
+  vector-effect: non-scaling-stroke;
+}
+.mask-corner,
+.mask-point,
+.mask-arm-end {
+  fill: var(--text);
+  stroke: var(--c-warning);
+  vector-effect: non-scaling-stroke;
+  pointer-events: all;
+  cursor: move;
+  touch-action: none;
+}
+.mask-arm-end,
+.mask-point.is-chosen,
+.mask-point.is-first {
+  fill: var(--c-warning);
+}
+.is-drawing .mask-point {
+  pointer-events: none;
+}

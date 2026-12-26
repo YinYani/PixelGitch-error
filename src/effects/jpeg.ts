@@ -339,6 +339,8 @@ function corruptFrame(src: Img, p: Params, ctx: Ctx, m: Motion): Img {
       const origMetrics = precomputeOrigMetrics(thumb64(canonical));
       // Damaged entropy bytes per MCU: grows with corruption, from a small
       // splice that mostly shifts DC/AC magnitudes to full random MCU payloads.
+      // Which damage reads better changes with every frame of a video, so there the first one stays.
+      const trials = ctx.steady ? 1 : TRIALS;
       const segLen = Math.max(2, Math.min(64, Math.round(2 + (corruption / 100) * 20)));
       let current = buf;
 
@@ -349,7 +351,7 @@ function corruptFrame(src: Img, p: Params, ctx: Ctx, m: Motion): Img {
         const startRow = Math.floor((z / K) * 64);
         let bestBuf: Uint8Array | null = null;
         let bestCost = Infinity;
-        for (let trial = 0; trial < TRIALS; trial++) {
+        for (let trial = 0; trial < trials; trial++) {
           const trialRng = rng.fork(`z${z}-t${trial}`);
           // Zone band -> deterministic MCU; replacement payload comes purely
           // from the RNG so the damaged MCU decodes identically at any source

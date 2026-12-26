@@ -25,6 +25,15 @@ export interface Ctx {
   curves?: import('../engine/curves').HybridCurves;
   /** The same stage of the picture at preview size, for choices that must not depend on the size. */
   guide?: Img;
+  /** Frames of a video: a whole clip in one picture, for choices that must not jump from frame to frame. */
+  steady?: Steady;
+}
+
+export interface Steady {
+  /** Several moments side by side: the colours of the clip. */
+  colours: Img;
+  /** The same moments laid over each other: where things are. */
+  places: Img;
 }
 
 export type Params = Record<string, number>;

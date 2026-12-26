@@ -18,6 +18,7 @@ const MODES: { id: AppMode; label: TextKey }[] = [
   { id: 'backgrounds', label: 'Backgrounds' },
   { id: 'gif', label: 'GIF Effects' },
   { id: 'media', label: 'Media Studio' },
+  { id: 'video', label: 'Video Studio' },
 ];
 
 interface TopBarProps {

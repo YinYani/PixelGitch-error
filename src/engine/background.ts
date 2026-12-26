@@ -1,6 +1,7 @@
 import { motion, type Anim } from '../effects/anim';
 import type { Img } from '../effects/types';
 import { renderSmooth, type Shader } from './antialias';
+import { turnedPalette } from '../fractals/palette';
 import { createRng } from './glitchRng';
 
 /**
@@ -242,6 +243,22 @@ const BLOCK_STEPS = 14;
 /** Longest side that has grain of single pixels; larger pictures get larger grain. */
 const GRAIN_SIDE = 1920;
 
+/** How a background is looked at and what it turns into: for backgrounds that are layers of a video. */
+export interface BackgroundView {
+  /** 1 = as it is, 2 = twice as close. */
+  closer: number;
+  /** Degrees. */
+  turn: number;
+  /** Shift as a share of the size. */
+  x: number;
+  y: number;
+  /** Degrees around the colour wheel. */
+  hue: number;
+  to?: Partial<BackgroundParams>;
+  /** 0 = itself, 1 = `to`. */
+  morph: number;
+}
+
 /** Generates an abstract Pixel Hybrid background at any resolution, or only its given rows. */
 export function generateBackground(
   width: number,
@@ -249,10 +266,60 @@ export function generateBackground(
   rawParams: Partial<BackgroundParams> = {},
   anim?: Anim,
   rows?: readonly [y0: number, y1: number],
+  view?: BackgroundView,
 ): Img {
   const w = Math.max(1, Math.floor(Number.isFinite(width) ? width : 1));
   const h = Math.max(1, Math.floor(Number.isFinite(height) ? height : 1));
   const p = normalizeBackgroundParams(rawParams);
+  const m = view?.to ? clamp01(view.morph) : 0;
+  const own = m < 1 ? createTone(w, h, p, anim) : null;
+  const other = m > 0 ? createTone(w, h, normalizeBackgroundParams({ ...p, ...view!.to }), anim) : null;
+  const palette = view?.hue
+    ? turnedPalette({ ramp: PALETTE_LUT, line: [0, 0, 0], ground: [0, 0, 0] }, view.hue).ramp
+    : PALETTE_LUT;
+  const angle = (-(view?.turn ?? 0) / 360) * TAU;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+
+  const shade: Shader = (px, py, rgb) => {
+    if (view) {
+      const x = px - w * (0.5 + view.x);
+      const y = py - h * (0.5 + view.y);
+      px = w / 2 + (x * cos - y * sin) / view.closer;
+      py = h / 2 + (x * sin + y * cos) / view.closer;
+    }
+    const first = (own ?? other!)(px, py);
+    const t = own && other ? first + (other(px, py) - first) * m : first;
+    const at = t * PALETTE_STEPS;
+    const li = Math.min(PALETTE_STEPS - 1, Math.floor(at));
+    const lf = at - li;
+    for (let c = 0; c < 3; c++) {
+      const from = palette[li * 3 + c];
+      rgb[c] = from + (palette[li * 3 + 3 + c] - from) * lf;
+    }
+  };
+
+  // Grain cells are whole pixels: a cell of 1.9 pixels would show as a net of uneven squares.
+  const cell = Math.max(1, Math.round(Math.max(w, h) / GRAIN_SIDE));
+  const grain = p.grain / 100;
+  const addGrain = (x: number, y: number, rgb: Float64Array) => {
+    const n = cellHash(Math.floor(x / cell), Math.floor(y / cell), p.seed ^ 0x5bf03635) - 0.5;
+    // Bright places get more of it.
+    const light = clamp01((rgb[0] + rgb[1] + rgb[2]) / 600);
+    const amt = n * (24 + 52 * grain) * (0.35 + 0.65 * light);
+    rgb[0] += amt;
+    rgb[1] += amt * 0.82;
+    rgb[2] += amt * 1.08;
+  };
+  const [y0, y1] = rows ?? [0, h];
+  const grainy = grain > 0.001;
+  // Frames of an animation go into a small palette, where this noise would only cost size.
+  const dither = !grainy && (!anim || !!view);
+  const data = renderSmooth(shade, w, y0, y1, { quick: !!anim, dither, grain: grainy ? addGrain : undefined });
+  return { width: w, height: y1 - y0, data };
+}
+
+/** The place in the palette, 0..1, for every point of a picture of w × h. */
+function createTone(w: number, h: number, p: BackgroundParams, anim: Anim | undefined): (px: number, py: number) => number {
 
   const rng = createRng(`${p.seed}::background::${p.style}`);
   const ph = new Float64Array(12);
@@ -275,7 +342,6 @@ export function generateBackground(
   const orbitY = 0.9 * mo.pulse();
   const zoom = 1 / mo.scale;
   const density = p.density / 100;
-  const grain = p.grain / 100;
   const style = p.style;
   const seamless = p.seamless;
   const seed = p.seed;
@@ -318,7 +384,7 @@ export function generateBackground(
   const juliaR = juliaRadius * Math.cos(juliaAngle);
   const juliaI = juliaRadius * Math.sin(juliaAngle);
 
-  const shade: Shader = (px, py, rgb) => {
+  return (px, py) => {
     const u = px / w;
     const v = py / h;
 
@@ -595,31 +661,8 @@ export function generateBackground(
       const q = Math.round(t * BLOCK_STEPS) / BLOCK_STEPS;
       t += (q - t) * clamp01(wMix * 0.8) * smoothstep(0.2, 0.4, wMix);
     }
-    const at = t * PALETTE_STEPS;
-    const li = Math.min(PALETTE_STEPS - 1, Math.floor(at));
-    const lf = at - li;
-    for (let c = 0; c < 3; c++) {
-      const from = PALETTE_LUT[li * 3 + c];
-      rgb[c] = from + (PALETTE_LUT[li * 3 + 3 + c] - from) * lf;
-    }
+    return t;
   };
-
-  // Grain cells are whole pixels: a cell of 1.9 pixels would show as a net of uneven squares.
-  const cell = Math.max(1, Math.round(Math.max(w, h) / GRAIN_SIDE));
-  const addGrain = (x: number, y: number, rgb: Float64Array) => {
-    const n = cellHash(Math.floor(x / cell), Math.floor(y / cell), seed ^ 0x5bf03635) - 0.5;
-    // Bright places get more of it.
-    const light = clamp01((rgb[0] + rgb[1] + rgb[2]) / 600);
-    const amt = n * (24 + 52 * grain) * (0.35 + 0.65 * light);
-    rgb[0] += amt;
-    rgb[1] += amt * 0.82;
-    rgb[2] += amt * 1.08;
-  };
-  const [y0, y1] = rows ?? [0, h];
-  const grainy = grain > 0.001;
-  // Frames of an animation go into a small palette, where this noise would only cost size.
-  const data = renderSmooth(shade, w, y0, y1, { quick: !!anim, dither: !grainy && !anim, grain: grainy ? addGrain : undefined });
-  return { width: w, height: y1 - y0, data };
 }
 
 /** Short text that is the same for equal backgrounds. */

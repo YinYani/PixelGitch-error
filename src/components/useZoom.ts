@@ -120,8 +120,8 @@ export function useZoom<T extends HTMLElement = HTMLDivElement>({ size, picture,
     const onDown = (e: PointerEvent) => {
       const { active: on, view: at } = live.current;
       if (!on || at.zoom === null || e.button !== 0 || !e.isPrimary) return;
-      // The before/after border has a drag of its own.
-      if ((e.target as Element).closest('.divider')) return;
+      // The before/after border and the layers of a video have a drag of their own.
+      if ((e.target as Element).closest('.divider, [data-drag]')) return;
       stop();
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, view: at };
       el.setPointerCapture(e.pointerId);
@@ -134,7 +134,9 @@ export function useZoom<T extends HTMLElement = HTMLDivElement>({ size, picture,
     const onUp = (e: PointerEvent) => {
       if (drag?.id === e.pointerId) drag = null;
     };
-    const onDouble = () => {
+    const onDouble = (e: MouseEvent) => {
+      // A mask gets a new point there.
+      if ((e.target as Element).closest('[data-drag="mask"]')) return;
       if (live.current.active && live.current.view.zoom !== null) start(FIT);
     };
 

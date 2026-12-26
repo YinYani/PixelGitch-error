@@ -181,7 +181,7 @@ export const dither: EffectFn = (src, p, ctx) => {
   const count = Math.max(4, Math.round(p.levels * 2));
 
   // The palette is stretched to deep shadows and clean lights and made juicier.
-  const found = medianCut(src, count).sort((a, b) => 0.3 * (a[0] - b[0]) + 0.59 * (a[1] - b[1]) + 0.11 * (a[2] - b[2]));
+  const found = medianCut(ctx.steady?.colours ?? src, count).sort((a, b) => 0.3 * (a[0] - b[0]) + 0.59 * (a[1] - b[1]) + 0.11 * (a[2] - b[2]));
   const lumOf = (c: number[]) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
   const dark = lumOf(found[0]),
     range = Math.max(24, lumOf(found[found.length - 1]) - dark);

@@ -1,0 +1,70 @@
+/* Video Studio: text and shapes */
+.drawn-content {
+  width: 100%;
+  min-height: 64px;
+  padding: 6px var(--s2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.drawn-colour input {
+  width: 100%;
+}
+.path-tool {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.path-tool * {
+  vector-effect: non-scaling-stroke;
+}
+.pen-field {
+  fill: transparent;
+  pointer-events: all;
+  cursor: crosshair;
+  touch-action: none;
+}
+.pen-line {
+  fill: none;
+  stroke: var(--c-hot-pink);
+  stroke-width: 2;
+}
+.pen-arm {
+  stroke: var(--text-soft);
+  stroke-dasharray: 4 3;
+}
+.pen-point {
+  fill: var(--text);
+  stroke: var(--c-hot-pink);
+  stroke-width: 1.5;
+  pointer-events: all;
+  cursor: move;
+  touch-action: none;
+}
+.pen-point.is-shown {
+  pointer-events: none;
+}
+.pen-point.is-first,
+.pen-point.is-chosen {
+  fill: var(--c-hot-pink);
+}
+.pen-bar {
+  position: absolute;
+  top: var(--s2);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 6px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  transform: translateX(-50%);
+}

@@ -2,12 +2,12 @@ import type { Img } from '../effects/types';
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/avif', 'image/gif', 'image/tiff', 'image/bmp'];
 export const ACCEPT_ATTR =
-  '.png,.jpg,.jpeg,.webp,.avif,.gif,.tif,.tiff,.bmp,image/png,image/jpeg,image/webp,image/avif,image/gif,image/tiff,image/bmp';
+  '.png,.apng,.jpg,.jpeg,.webp,.avif,.gif,.tif,.tiff,.bmp,image/png,image/jpeg,image/webp,image/avif,image/gif,image/tiff,image/bmp';
 export const PREVIEW_MAX_SIDE = 1200;
 
 export function isAcceptedFile(file: File): boolean {
   if (ACCEPTED_TYPES.includes(file.type)) return true;
-  return /\.(png|jpe?g|webp|avif|gif|tiff?|bmp)$/i.test(file.name);
+  return /\.(a?png|jpe?g|webp|avif|gif|tiff?|bmp)$/i.test(file.name);
 }
 
 /** Frees the bytes behind an image once nothing shows it any more. */

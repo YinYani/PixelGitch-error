@@ -8,6 +8,7 @@ A browser-based editor that turns pictures into pixel art and digital glitch eff
 - **Backgrounds**: a fractal generator and ten procedural pixel styles, up to 4K.
 - **GIF Effects**: animates any effect or background over a picture and saves a looping GIF.
 - **Media Studio**: image conversion (PNG, JPG, WebP, AVIF, TIFF, GIF), enhancement and upscaling, optional AI models, and FFmpeg tools for video and sound.
+- **Video Studio**: a multi-track timeline with video, pictures, GIF, sound and nested compositions, a live preview and export to MP4, MOV, WebM and GIF.
 - English and Russian interface.
 
 ## Run
@@ -40,6 +41,7 @@ The finished site is written to `dist`. Every push to `main` publishes it to Git
 | `src/fractals`    | Fractal generator                                            |
 | `src/gif`         | GIF animation, encoding and decoding                         |
 | `src/media`       | Conversion, enhancement, AI models, FFmpeg                   |
+| `src/video`       | Video Studio: compositions, timeline, preview, export        |
 | `src/store`       | Application state and presets                                |
 | `public/models`   | AI models                                                    |
 | `public/licenses` | Third-party licences                                         |
