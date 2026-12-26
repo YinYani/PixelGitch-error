@@ -300,7 +300,13 @@ export function EnhanceTab({ source }: { source: SourceImage | null }) {
                 {t('Works on your device. A big picture may take several minutes.')}
                 {s.upscale === 8 && ` ${t('AI enlarges 4 times, the rest is ordinary enlarging.')}`}
               </p>
-              <Button look="accent" className="media-ai-run" disabled={!source || !!state.work || aiReady} onClick={() => improve(true)}>
+              <Button
+                look="accent"
+                className="media-ai-run"
+                disabled={!source || !!state.work || aiReady}
+                title={source ? undefined : t('No image yet')}
+                onClick={() => improve(true)}
+              >
                 {t(aiReady ? 'AI is done' : 'Start AI')}
               </Button>
             </>

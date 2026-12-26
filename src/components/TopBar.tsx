@@ -132,7 +132,15 @@ export function TopBar({ onOpenLeft, onOpenRight, showLeft, showRight }: TopBarP
                 onChange={(e) => set({ exportFill: e.target.value })}
               />
             )}
-            <Button look="accent" icon="download" aria-busy={exporting} onClick={onExport} disabled={!source || exporting}>
+            <Button
+              small
+              look="accent"
+              icon="download"
+              aria-busy={exporting}
+              onClick={onExport}
+              disabled={!source || exporting}
+              title={source ? undefined : t('No image yet')}
+            >
               {t(exporting ? 'Exporting…' : 'Export')}
             </Button>
           </div>

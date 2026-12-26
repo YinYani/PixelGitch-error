@@ -144,7 +144,7 @@ export function Preview() {
           <Button small onClick={() => zoom.zoomTo(scale * 1.25)} disabled={!source} aria-label={t('Zoom in')}>
             +
           </Button>
-          <Button small active={zoom.isFit} onClick={zoom.reset} disabled={!source}>
+          <Button small active={!!source && zoom.isFit} onClick={zoom.reset} disabled={!source}>
             {t('Fit')}
           </Button>
         </div>

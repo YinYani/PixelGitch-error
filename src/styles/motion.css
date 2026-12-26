@@ -31,9 +31,6 @@
 .media-studio > .panel {
   animation: rise var(--t-panel) var(--ease);
 }
-.btn-accent[aria-busy='true'] {
-  animation: glow-pulse var(--t-pulse) ease-in-out infinite;
-}
 
 /* 1. Liquid Flow: the light behind the glass drifts, a thin reflection runs along the header. */
 @keyframes flow-violet {
@@ -80,7 +77,7 @@
     opacity: 0.35;
   }
 }
-.btn-accent::after,
+.btn-accent:enabled::after,
 .tabs-mark::after,
 .effect.is-on:not(.is-holo)::before {
   content: '';
@@ -89,7 +86,7 @@
   border-radius: inherit;
   pointer-events: none;
 }
-.btn-accent::after,
+.btn-accent:enabled::after,
 .tabs-mark::after {
   background: linear-gradient(color-mix(in srgb, var(--c-white) 24%, transparent), transparent 60%);
 }

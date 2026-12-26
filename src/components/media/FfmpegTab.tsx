@@ -232,7 +232,21 @@ export function FfmpegTab({ source }: { source: SourceImage | null }) {
             {t('Without sound')}
           </Toggle>
         )}
-        <Button look="accent" className="media-run" disabled={!enough || mixed || wrongEnd || !!state.work} onClick={start}>
+        <Button
+          look="accent"
+          className="media-run"
+          disabled={!enough || mixed || wrongEnd || !!state.work}
+          title={
+            !files.length
+              ? t('No file yet')
+              : mixed
+                ? t('All pictures must have the same format.')
+                : wrongEnd
+                  ? t('The end must be after the start.')
+                  : undefined
+          }
+          onClick={start}
+        >
           {t('Start')}
         </Button>
         <WorkStatus state={state} />

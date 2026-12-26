@@ -47,7 +47,13 @@ export function MoviePanel({ size, plain, effects, format, sizesOff, moving, res
   const t = useT();
   const choice = (id: 'plain' | 'effects', label: TextKey, c: MovieChoice) => (
     <div className="media-choice" data-choice={id}>
-      <Button look="accent" className="media-movie-run" disabled={moving || !c.ready || c.done || !!c.problem} onClick={c.onStart}>
+      <Button
+        look="accent"
+        className="media-movie-run"
+        disabled={moving || !c.ready || c.done || !!c.problem}
+        title={c.problem ? t(c.problem) : undefined}
+        onClick={c.onStart}
+      >
         {c.done && '✓ '}
         {t(label)}
       </Button>

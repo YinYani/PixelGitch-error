@@ -151,7 +151,13 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
             )}
           </p>
         )}
-        <Button look="accent" className="media-run" disabled={!source || !!state.work} onClick={run}>
+        <Button
+          look="accent"
+          className="media-run"
+          disabled={!source || !!state.work}
+          title={source ? undefined : t('No image yet')}
+          onClick={run}
+        >
           {t('Convert')}
         </Button>
         <WorkStatus state={state} />
@@ -179,6 +185,7 @@ export function ConvertTab({ source }: { source: SourceImage | null }) {
                 key={p}
                 small
                 disabled={!source}
+                title={source ? undefined : t('No image yet')}
                 onClick={() => put({ width: p === 100 ? 0 : Math.max(1, Math.round((source!.width * p) / 100)), height: 0 })}
               >
                 {p}%

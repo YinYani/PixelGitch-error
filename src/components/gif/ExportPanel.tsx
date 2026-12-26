@@ -104,6 +104,7 @@ export function ExportPanel({
           look="accent"
           className="gif-render"
           disabled={!source || reading === 'reading' || state.status === 'busy'}
+          title={source ? undefined : t('No image yet')}
           onClick={() => void run()}
         >
           {t('Download GIF')}

@@ -27,7 +27,7 @@
 .preset-btn,
 .gif-layer,
 .bg-history-restore,
-.btn:where(:not(.btn-accent, .btn-rainbow)) {
+.btn:where(:not(.btn-accent:enabled, .btn-rainbow)) {
   --light: radial-gradient(
     circle var(--light-size, 90px) at var(--mx) var(--my),
     color-mix(in srgb, var(--c-soft-pink) calc(var(--lit) * var(--light-power, 11%)), transparent),
