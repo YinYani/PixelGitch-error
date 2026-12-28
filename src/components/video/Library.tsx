@@ -12,6 +12,7 @@ import { Icon } from '../Icon';
 import { useWork, WorkStatus } from '../media/shared';
 import { STAGE_LABELS } from '../media/stages';
 import { Section } from '../Panel';
+import { AutoEdit } from './AutoEdit';
 import { dragAsset } from './dragAsset';
 import { DrawnButtons } from './drawn/DrawnButtons';
 import { Generators } from './Generators';
@@ -95,6 +96,7 @@ export function Library({ addFiles, work, notes }: { addFiles: AddFiles; work: R
           </p>
         ))}
       </Section>
+      <AutoEdit work={work} />
       <Generators />
       <Section title={t('Files')}>
         <div className="fx-tools">

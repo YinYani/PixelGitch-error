@@ -815,3 +815,23 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Auto Edit */
+.auto-edit {
+  display: grid;
+  gap: 6px;
+}
+.auto-edit > span {
+  color: var(--text-soft);
+  font-size: var(--text-sm);
+}
+.auto-edit > .bg-field {
+  margin: 0;
+}
+.auto-edit select {
+  width: 100%;
+  min-width: 0;
+}
+.auto-edit > .btn {
+  margin-top: 4px;
+}

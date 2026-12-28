@@ -257,7 +257,7 @@ export class Sources {
   }
 
   /** Brings every layer to its moment. */
-  async prepare(wanted: readonly Wanted[]): Promise<void> {
+  async prepare(wanted: readonly Pick<Wanted, 'path' | 'layer' | 'time' | 'shot'>[]): Promise<void> {
     await Promise.all(
       wanted.map(async (w) => {
         if (w.shot) return this.computed.prepare(w.path, w.shot);

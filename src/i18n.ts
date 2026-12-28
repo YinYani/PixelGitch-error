@@ -952,6 +952,17 @@ export const RU = {
   'Effects work from top to bottom.': 'Эффекты работают сверху вниз.',
   'Effects are copied. Select another layer and press “Paste”.': 'Эффекты скопированы. Выберите другой слой и нажмите «Вставить».',
 
+  // Video Studio: automatic montage
+  'Auto Edit': 'Автомонтаж',
+  'Length, s': 'Длина, с',
+  Calm: 'Спокойно',
+  Chaos: 'Хаос',
+  Music: 'Музыка',
+  Flash: 'Вспышка',
+  'Makes a random montage. Press again for another one.': 'Собирает случайный монтаж. Нажмите ещё раз, чтобы получить другой.',
+  'Add videos or pictures first.': 'Сначала добавьте видео или картинки.',
+  'Looking at the videos': 'Смотрю видео',
+
   // Video Studio: projects
   Project: 'Проект',
   'My project': 'Мой проект',

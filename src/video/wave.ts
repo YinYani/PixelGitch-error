@@ -5,8 +5,8 @@ import { mediaOf } from './media';
 
 /** Peaks for a second of the source. */
 export const PEAKS = 100;
-/** Enough for a picture, and it takes little memory. */
-const RATE = 8000;
+/** Numbers for a second of an unpacked sound: enough for a picture and for finding beats, and it takes little memory. */
+export const SOUND_POINTS = 8000;
 /** The browser unpacks a whole file at once; bigger ones go piece by piece through FFmpeg. */
 const AT_ONCE = { seconds: 15 * 60, bytes: 150 * 1024 * 1024 };
 /** Between the pieces other work gets its turn, seconds. */
@@ -43,9 +43,10 @@ export function waveOf(assetId: string, seconds: number): Wave {
   return wave;
 }
 
-/** Puts the loudest of every hundredth of a second into the wave, beginning with peak number `first`. */
-function fill(wave: Wave, first: number, channels: readonly ArrayLike<number>[], rate: number, full: number): void {
-  const step = rate / PEAKS;
+/** Puts the loudest of every hundredth of a second into the wave. */
+function fill(wave: Wave, { from, channels, full }: SoundPiece): void {
+  const first = from * PEAKS;
+  const step = SOUND_POINTS / PEAKS;
   const count = Math.min(wave.peaks.length - first, Math.ceil(channels[0].length / step));
   for (let i = 0; i < count; i++) {
     let most = 0;
@@ -57,32 +58,41 @@ function fill(wave: Wave, first: number, channels: readonly ArrayLike<number>[],
   tell();
 }
 
-async function make(assetId: string, seconds: number, wave: Wave): Promise<void> {
-  const { blob } = mediaOf(assetId)!;
+export interface SoundPiece {
+  /** Where it begins, seconds. */
+  from: number;
+  channels: readonly ArrayLike<number>[];
+  /** The loudest number there can be. */
+  full: number;
+}
+
+/** Unpacks a sound that lasts `seconds`, at least as far as `until`; `take` gets it whole or piece after piece. */
+export async function readSound(blob: Blob, seconds: number, until: number, signal: AbortSignal, take: (piece: SoundPiece) => void): Promise<void> {
   if (seconds <= AT_ONCE.seconds && blob.size <= AT_ONCE.bytes) {
     try {
-      const context = new OfflineAudioContext(1, 1, RATE);
+      const context = new OfflineAudioContext(1, 1, SOUND_POINTS);
       const sound = await context.decodeAudioData(await blob.arrayBuffer());
-      const channels = Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));
-      return fill(wave, 0, channels, sound.sampleRate, 1);
+      return take({ from: 0, channels: Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i)), full: 1 });
     } catch {
       // FFmpeg knows more formats.
     }
   }
-  const never = new AbortController().signal;
-  for (let from = 0; from < seconds; from += PIECE) {
+  for (let from = 0; from < until; from += PIECE) {
     const [out] = await runFfmpeg(
       {
         inputs: [],
         inPlace: [{ name: 'source', data: blob }],
         args: [
           ...['-ss', String(from), '-t', String(PIECE), '-i', `${IN_PLACE}/source`],
-          ...['-map', '0:a:0', '-ac', '1', '-ar', String(RATE), '-f', 's16le', 'wave.pcm'],
+          ...['-map', '0:a:0', '-ac', '1', '-ar', String(SOUND_POINTS), '-f', 's16le', 'wave.pcm'],
         ],
         output: 'wave.pcm',
       },
-      never,
+      signal,
     );
-    fill(wave, from * PEAKS, [new Int16Array(out.data.buffer, out.data.byteOffset, out.data.byteLength >> 1)], RATE, 32768);
+    take({ from, channels: [new Int16Array(out.data.buffer, out.data.byteOffset, out.data.byteLength >> 1)], full: 32768 });
   }
 }
+
+const make = async (assetId: string, seconds: number, wave: Wave) =>
+  readSound(mediaOf(assetId)!.blob, seconds, seconds, new AbortController().signal, (piece) => fill(wave, piece));
